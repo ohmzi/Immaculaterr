@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   PlexServerService,
   type PlexMetadataDetails,
@@ -45,6 +45,21 @@ export type PlexDuplicateCleanupResult = {
     index: number | null;
   };
 };
+
+const fileBaseName = (file: string): string => file.split(/[\\/]/).pop() ?? '';
+
+// A move keeps the file name and changes the folder, so Plex lists one file twice while it runs.
+// Deleting either copy then loses the film: the source goes when the move ends, the target mid-copy.
+function findSharedFileName(files: Array<string | null>): string | null {
+  const seen = new Set<string>();
+  for (const file of files) {
+    if (!file) continue;
+    const name = fileBaseName(file);
+    if (seen.has(name)) return name;
+    seen.add(name);
+  }
+  return null;
+}
 
 function resolutionPriority(resolution: string | null): number {
   // Mirror Python sonarr_duplicate_cleaner.get_resolution_priority
@@ -151,7 +166,96 @@ function buildCopies(
 
 @Injectable()
 export class PlexDuplicatesService {
+  private readonly logger = new Logger(PlexDuplicatesService.name);
+
   constructor(private readonly plex: PlexServerService) {}
+
+  private relocationSkipResult(params: {
+    meta: PlexMetadataDetails;
+    dryRun: boolean;
+    copies: PlexDuplicateCopy[];
+    warnings: string[];
+    fileName: string;
+  }): PlexDuplicateCleanupResult {
+    const { meta, dryRun, copies, warnings, fileName } = params;
+    return {
+      dryRun,
+      ratingKey: meta.ratingKey,
+      title: meta.title,
+      type: meta.type,
+      copies: copies.length,
+      kept: null,
+      deleted: 0,
+      wouldDelete: 0,
+      failures: 0,
+      warnings: [
+        ...warnings,
+        `plex: copies share the same file name "${fileName}", likely a move in progress; skipping deletion for safety`,
+      ],
+      deletions: [],
+      metadata: {
+        tmdbIds: meta.tmdbIds,
+        tvdbIds: meta.tvdbIds,
+        year: meta.year,
+        parentIndex: meta.parentIndex,
+        index: meta.index,
+      },
+    };
+  }
+
+  private async readFileNames(params: {
+    baseUrl: string;
+    token: string;
+    ratingKey: string;
+  }): Promise<Set<string> | null> {
+    try {
+      const meta = await this.plex.getMetadataDetails(params);
+      const files = (meta?.media ?? []).flatMap((m) =>
+        (m.parts ?? []).map((p) => p.file),
+      );
+      if (files.length === 0 || files.some((file) => !file)) return null;
+      return new Set(files.map((file) => fileBaseName(file as string)));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Removes every rating key that is not proven safe to delete: one holding a file name the
+   * kept item also holds (a move in progress), or one whose files cannot be read.
+   */
+  async withoutRelocatedCopies(params: {
+    baseUrl: string;
+    token: string;
+    keepRatingKey: string;
+    deleteRatingKeys: string[];
+  }): Promise<string[]> {
+    const { baseUrl, token, keepRatingKey, deleteRatingKeys } = params;
+    const keptNames = await this.readFileNames({
+      baseUrl,
+      token,
+      ratingKey: keepRatingKey,
+    });
+    if (!keptNames) {
+      this.logger.warn(
+        `Skipping duplicate deletion: cannot read files of ratingKey=${keepRatingKey}`,
+      );
+      return [];
+    }
+
+    const safeKeys: string[] = [];
+    for (const ratingKey of deleteRatingKeys) {
+      const names = await this.readFileNames({ baseUrl, token, ratingKey });
+      if (names && ![...names].some((name) => keptNames.has(name))) {
+        safeKeys.push(ratingKey);
+        continue;
+      }
+      this.logger.warn(
+        `Skipping duplicate deletion of ratingKey=${ratingKey}: possible move in progress or unreadable files`,
+      );
+    }
+    return safeKeys;
+  }
 
   private pickRepresentativeCopyForMedia(
     copies: PlexDuplicateCopy[],
@@ -237,6 +341,17 @@ export class PlexDuplicatesService {
           index: meta.index,
         },
       };
+    }
+
+    const sharedFileName = findSharedFileName(copies.map((c) => c.file));
+    if (sharedFileName) {
+      return this.relocationSkipResult({
+        meta,
+        dryRun,
+        copies,
+        warnings,
+        fileName: sharedFileName,
+      });
     }
 
     // Enforce: keep exactly 1 Plex Media (version) per ratingKey.
@@ -515,6 +630,17 @@ export class PlexDuplicatesService {
           index: meta.index,
         },
       };
+    }
+
+    const sharedFileName = findSharedFileName(copies.map((c) => c.file));
+    if (sharedFileName) {
+      return this.relocationSkipResult({
+        meta,
+        dryRun,
+        copies,
+        warnings,
+        fileName: sharedFileName,
+      });
     }
 
     // Enforce: keep exactly 1 Plex Media (version) per ratingKey.

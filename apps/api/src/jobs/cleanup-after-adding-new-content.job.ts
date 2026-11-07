@@ -875,7 +875,14 @@ export class CleanupAfterAddingNewContentJob {
             }
 
             // Delete extra metadata items (duplicates across ratingKeys).
-            for (const rk of deleteKeys) {
+            const safeDeleteKeys =
+              await this.plexDuplicates.withoutRelocatedCopies({
+                baseUrl: plexBaseUrl,
+                token: plexToken,
+                keepRatingKey: keep.ratingKey,
+                deleteRatingKeys: deleteKeys,
+              });
+            for (const rk of safeDeleteKeys) {
               if (ctx.dryRun) {
                 movieStats.metadataWouldDelete += 1;
                 continue;
@@ -1436,7 +1443,14 @@ export class CleanupAfterAddingNewContentJob {
             }
 
             // Delete extra metadata items (duplicates across ratingKeys), if any.
-            for (const rk of deleteKeys) {
+            const safeDeleteKeys =
+              await this.plexDuplicates.withoutRelocatedCopies({
+                baseUrl: plexBaseUrl,
+                token: plexToken,
+                keepRatingKey: keep.ratingKey,
+                deleteRatingKeys: deleteKeys,
+              });
+            for (const rk of safeDeleteKeys) {
               if (ctx.dryRun) {
                 episodeStats.metadataWouldDelete += 1;
                 continue;
@@ -1676,7 +1690,14 @@ export class CleanupAfterAddingNewContentJob {
                 }
 
                 // Delete extra metadata items (duplicates across libraries)
-                for (const rk of deleteKeys) {
+                const safeDeleteKeys =
+                  await this.plexDuplicates.withoutRelocatedCopies({
+                    baseUrl: plexBaseUrl,
+                    token: plexToken,
+                    keepRatingKey: keep.ratingKey,
+                    deleteRatingKeys: deleteKeys,
+                  });
+                for (const rk of safeDeleteKeys) {
                   if (ctx.dryRun) {
                     episodeStats.metadataWouldDelete += 1;
                     continue;
@@ -2623,7 +2644,14 @@ export class CleanupAfterAddingNewContentJob {
             .filter((rk) => rk !== keep.ratingKey);
 
           // Delete extra metadata items (duplicates across ratingKeys)
-          for (const rk of deleteKeys) {
+          const safeDeleteKeys =
+            await this.plexDuplicates.withoutRelocatedCopies({
+              baseUrl: plexBaseUrl,
+              token: plexToken,
+              keepRatingKey: keep.ratingKey,
+              deleteRatingKeys: deleteKeys,
+            });
+          for (const rk of safeDeleteKeys) {
             if (ctx.dryRun) {
               movieStats.metadataWouldDelete += 1;
               deletedMovieRatingKeys.add(rk);
@@ -2868,7 +2896,15 @@ export class CleanupAfterAddingNewContentJob {
 
         if (group.length > 1) episodeStats.groupsWithDuplicates += 1;
 
-        for (const rk of deleteKeys) {
+        const safeDeleteKeys = await this.plexDuplicates.withoutRelocatedCopies(
+          {
+            baseUrl: plexBaseUrl,
+            token: plexToken,
+            keepRatingKey: keep.ratingKey,
+            deleteRatingKeys: deleteKeys,
+          },
+        );
+        for (const rk of safeDeleteKeys) {
           if (ctx.dryRun) {
             episodeStats.metadataWouldDelete += 1;
             continue;

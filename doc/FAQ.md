@@ -346,7 +346,7 @@ This is the post-download cleanup card. It reacts to newly added Plex media and 
 
 ### What do the cleanup toggles mean?
 
-- **Delete duplicate media**: remove lower-quality duplicate files/versions via the Plex API, keeping the best copy. When off, no Plex media files are deleted.
+- **Delete duplicate media**: remove lower-quality duplicate files/versions via the Plex API, keeping the best copy. When off, no Plex media files are deleted. Copies that share a file name are never deleted, because that usually means a file is being moved between folders; a real duplicate with the same file name in two folders is kept until you remove it yourself.
 - **Unmonitor recently downloaded media**: stop ARR from continuing to monitor items that just landed.
 - **Remove recently added media from watchlist**: clear those newly satisfied items out of the watchlist flow.
 
