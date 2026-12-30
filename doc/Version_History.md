@@ -4,7 +4,7 @@ This file tracks notable changes by version.
 
 ## Unreleased
 
-- Fixed Arabic and other non-Latin titles displaying as garbled entity codes (like `&#1608;&#1606;`) instead of readable text. Titles are now decoded at the Plex parser and matched using Unicode-aware logic, so films and shows in Arabic, Chinese, Japanese, and other scripts display correctly and match the right items in Radarr, Sonarr, and recommendation jobs. Titles made only of punctuation or emoji no longer match anything by title.
+- Fixed Arabic and other non-Latin titles displaying as garbled entity codes (like `&#1608;&#1606;`) instead of readable text. Titles are now decoded at the Plex parser and matched using Unicode-aware logic, so films and shows in Arabic, Chinese, Japanese, and other scripts display correctly and match the right items in Radarr, Sonarr, and recommendation jobs. Titles made only of punctuation or emoji no longer match anything by title. Plex user names saved as entity codes by older versions are repaired the next time that user is processed, and their existing collections are found again instead of being duplicated.
 - Fixed duplicate cleanup deleting films and episodes while Radarr or Sonarr was moving them. A move makes Plex list the same file twice, so copies that share a file name are now left alone. Items whose files cannot be read are also left alone.
 
 ## 1.7.11-beta-2

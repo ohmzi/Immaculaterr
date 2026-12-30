@@ -1110,9 +1110,9 @@ Then use the test buttons in **Vault** to confirm each integration from inside t
 
 ### Do non-Latin titles work?
 
-Yes. Immaculaterr supports media content in any language, including Arabic, Chinese, Japanese, and other non-Latin scripts. Titles are decoded from Plex's XML encoding and matched using Unicode-aware logic, so films and shows with non-English titles display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+Yes. Titles and Plex user names in any script, including Arabic, Chinese, and Japanese, display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
 
-The app interface itself is English only; this covers media titles and metadata, not UI localization.
+The app interface itself is English only.
 
 ### Why didn't a job trigger even though I watched past the threshold?
 
