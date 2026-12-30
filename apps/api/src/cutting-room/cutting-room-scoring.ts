@@ -84,6 +84,11 @@ export type CuttingRoomRules = {
   sizeReductionTagLabel: string;
   /** Default "oversized" threshold for the large-file replacement flow, in GB. */
   largeFilesThresholdGb: number;
+  /** Size window for replacement downloads, in GB. A minimum of 0 means none. */
+  replacementMinMovieGb: number;
+  replacementMaxMovieGb: number;
+  replacementMinEpisodeGb: number;
+  replacementMaxEpisodeGb: number;
   maxItemsPerRun: number;
   maxBytesPerRun: number;
   /** Abandoned = watched fraction <= this AND stale beyond abandonedStaleDays. */
@@ -116,6 +121,10 @@ export const DEFAULT_CUTTING_ROOM_RULES: CuttingRoomRules = {
   pruneTagLabel: 'deleted-by-immaculaterr',
   sizeReductionTagLabel: 'size-reduction',
   largeFilesThresholdGb: 10,
+  replacementMinMovieGb: 0,
+  replacementMaxMovieGb: 10,
+  replacementMinEpisodeGb: 0,
+  replacementMaxEpisodeGb: 3,
   maxItemsPerRun: 500,
   maxBytesPerRun: 5_000_000_000_000,
   abandonedMaxFraction: 0.25,
@@ -505,6 +514,11 @@ export function normalizeCuttingRoomRules(value: unknown): CuttingRoomRules {
     const n = typeof v === 'number' ? v : Number(v);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
   };
+  // A minimum at or above the maximum would reject every release, so it is dropped.
+  const minBelow = (key: keyof CuttingRoomRules, max: number): number => {
+    const min = num(key, 0);
+    return min < max ? min : 0;
+  };
   const bool = (key: keyof CuttingRoomRules, fallback: boolean): boolean => {
     const v = raw[key as string];
     return typeof v === 'boolean' ? v : fallback;
@@ -517,6 +531,15 @@ export function normalizeCuttingRoomRules(value: unknown): CuttingRoomRules {
       .map((s) => s.trim().toLowerCase())
       .filter((s) => s.length > 0);
   };
+
+  const replacementMaxMovieGb = Math.max(
+    1,
+    num('replacementMaxMovieGb', base.replacementMaxMovieGb),
+  );
+  const replacementMaxEpisodeGb = Math.max(
+    1,
+    num('replacementMaxEpisodeGb', base.replacementMaxEpisodeGb),
+  );
 
   const factorsRaw =
     raw['factors'] && typeof raw['factors'] === 'object'
@@ -584,6 +607,16 @@ export function normalizeCuttingRoomRules(value: unknown): CuttingRoomRules {
       1,
       num('largeFilesThresholdGb', base.largeFilesThresholdGb),
     ),
+    replacementMinMovieGb: minBelow(
+      'replacementMinMovieGb',
+      replacementMaxMovieGb,
+    ),
+    replacementMaxMovieGb,
+    replacementMinEpisodeGb: minBelow(
+      'replacementMinEpisodeGb',
+      replacementMaxEpisodeGb,
+    ),
+    replacementMaxEpisodeGb,
     maxItemsPerRun: Math.max(1, num('maxItemsPerRun', base.maxItemsPerRun)),
     maxBytesPerRun: Math.max(
       1_000_000,

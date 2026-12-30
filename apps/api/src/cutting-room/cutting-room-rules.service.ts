@@ -1,10 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import {
   type CuttingRoomRules,
   DEFAULT_CUTTING_ROOM_RULES,
   normalizeCuttingRoomRules,
 } from './cutting-room-scoring';
+
+const REPLACEMENT_MINIMUM_KEYS = [
+  'replacementMinMovieGb',
+  'replacementMinEpisodeGb',
+] as const;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -19,6 +24,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 @Injectable()
 export class CuttingRoomRulesService {
+  private readonly logger = new Logger(CuttingRoomRulesService.name);
+
   constructor(private readonly settingsService: SettingsService) {}
 
   async getRules(userId: string): Promise<CuttingRoomRules> {
@@ -45,6 +52,13 @@ export class CuttingRoomRulesService {
       merged['factors'] = current.factors;
     }
     const normalized = normalizeCuttingRoomRules(merged);
+    for (const key of REPLACEMENT_MINIMUM_KEYS) {
+      if (Number(merged[key]) !== normalized[key]) {
+        this.logger.warn(
+          `${key} was dropped: a minimum must be a number from 0 up to, but not including, the maximum`,
+        );
+      }
+    }
     await this.settingsService.updateSettings(userId, {
       cuttingRoom: normalized as unknown as Record<string, unknown>,
     });
