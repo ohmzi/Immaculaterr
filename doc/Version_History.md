@@ -2,6 +2,10 @@
 
 This file tracks notable changes by version.
 
+## Unreleased
+
+- Fixed duplicate cleanup deleting films and episodes while Radarr or Sonarr was moving them. A move makes Plex list the same file twice, so copies that share a file name are now left alone. Items whose files cannot be read are also left alone.
+
 ## 1.7.11-beta-2
 
 - What's new since 1.7.10:
