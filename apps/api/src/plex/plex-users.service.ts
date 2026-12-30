@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PlexUser } from '@prisma/client';
 import { PrismaService } from '../db/prisma.service';
+import { decodePlexTextEntities } from '../lib/title-normalize';
 import { SettingsService } from '../settings/settings.service';
 import { PlexService } from './plex.service';
 
@@ -27,6 +28,11 @@ function normalizeTitle(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;
+}
+
+// Older versions stored names exactly as Plex's XML encoded them (`&#1605;`).
+function normalizeAccountTitle(value: unknown): string | null {
+  return normalizeTitle(decodePlexTextEntities(normalizeTitle(value) ?? ''));
 }
 
 function titleQuality(value: string | null): number {
@@ -109,7 +115,7 @@ export class PlexUsersService {
     params: PlexAccountIdentity,
   ): Promise<PlexUserRow | null> {
     const accountId = coerceAccountId(params.plexAccountId);
-    const title = normalizeTitle(params.plexAccountTitle);
+    const title = normalizeAccountTitle(params.plexAccountTitle);
     if (!accountId && !title) return null;
 
     const byAccount = accountId
@@ -119,9 +125,9 @@ export class PlexUsersService {
       : null;
 
     const byTitle = title
-      ? await this.prisma.plexUser.findFirst({
+      ? ((await this.prisma.plexUser.findFirst({
           where: { plexAccountTitle: title },
-        })
+        })) ?? (await this.findByEncodedTitle({ title, accountId })))
       : null;
 
     if (byAccount && byTitle && byAccount.id !== byTitle.id) {
@@ -131,7 +137,7 @@ export class PlexUsersService {
     const target = byAccount ?? byTitle;
     if (target) {
       const preferredTitle = pickPreferredTitle(
-        normalizeTitle(target.plexAccountTitle),
+        normalizeAccountTitle(target.plexAccountTitle),
         title,
       );
       return await this.prisma.plexUser.update({
@@ -229,6 +235,26 @@ export class PlexUsersService {
     await this.prisma.$executeRaw`
       UPDATE "WatchedShowRecommendationLibrary" SET "plexUserId" = ${adminId} WHERE "plexUserId" IS NULL
     `;
+  }
+
+  private async findByEncodedTitle(params: {
+    title: string;
+    accountId: number | null;
+  }): Promise<PlexUserRow | null> {
+    const { title, accountId } = params;
+    const encoded = await this.prisma.plexUser.findMany({
+      where: {
+        plexAccountTitle: { contains: '&' },
+        // A row that already has an account id belongs to that account only.
+        ...(accountId ? { plexAccountId: null } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return (
+      encoded.find(
+        (user) => normalizeAccountTitle(user.plexAccountTitle) === title,
+      ) ?? null
+    );
   }
 
   private async createAdminPlaceholder(): Promise<PlexUserRow> {
