@@ -184,9 +184,14 @@ export function savePlexMonitoringUsers(body: { selectedPlexUserIds: string[] })
 
 export type CollectionViewMode = 'default' | 'hideCollection' | 'hideItems' | 'showBoth';
 
-export type PlexCollectionSettingsResponse = {
-  ok: true;
+export type PlexCollectionSettings = {
   libraryViewMode: CollectionViewMode;
+  sharedHomeRows: boolean;
+  excludedPlexUserIds: string[];
+};
+
+export type PlexCollectionSettingsResponse = PlexCollectionSettings & {
+  ok: true;
 };
 
 export type SavePlexCollectionSettingsResponse = PlexCollectionSettingsResponse & {
@@ -199,7 +204,7 @@ export function getPlexCollectionSettings() {
   );
 }
 
-export function savePlexCollectionSettings(body: { libraryViewMode: CollectionViewMode }) {
+export function savePlexCollectionSettings(body: Partial<PlexCollectionSettings>) {
   return fetchJson<SavePlexCollectionSettingsResponse>(
     apiPath('/integrations/plex/collection-settings'),
     {

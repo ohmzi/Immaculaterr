@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 
-import {
-  getPlexCollectionSettings,
-  savePlexCollectionSettings,
-  type CollectionViewMode,
-} from '@/api/integrations';
+import type { CollectionViewMode } from '@/api/integrations';
 import { SavingPill } from '@/components/SavingPill';
 import {
   Select,
@@ -17,8 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { APP_HEADER_STATUS_PILL_BASE_CLASS } from '@/lib/ui-classes';
-
-const COLLECTION_SETTINGS_QUERY_KEY = ['integrations', 'plex', 'collection-settings'];
+import { useCollectionSettings } from '@/pages/command-center/use-collection-settings';
 
 const VIEW_MODE_OPTIONS: Array<{ value: CollectionViewMode; label: string }> = [
   { value: 'default', label: 'Default (Plex library setting)' },
@@ -32,24 +26,12 @@ export function CollectionLibraryViewCard(props: {
   flash: ReactNode;
   faqButton: ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const settingsQuery = useQuery({
-    queryKey: COLLECTION_SETTINGS_QUERY_KEY,
-    queryFn: getPlexCollectionSettings,
-    staleTime: 10_000,
-    refetchOnWindowFocus: false,
-    retry: 1,
-  });
-  const saveMutation = useMutation({
-    mutationFn: savePlexCollectionSettings,
-    onSuccess: ({ ok, libraryViewMode, runId }) => {
-      queryClient.setQueryData(COLLECTION_SETTINGS_QUERY_KEY, { ok, libraryViewMode });
-      toast.success(
-        runId
-          ? 'Collection view saved. Your existing collections will update shortly.'
-          : 'Collection view saved. Existing collections change the next time they refresh.',
-      );
-    },
+  const { settingsQuery, saveMutation } = useCollectionSettings(({ runId }) => {
+    toast.success(
+      runId
+        ? 'Collection view saved. Your existing collections will update shortly.'
+        : 'Collection view saved. Existing collections change the next time they refresh.',
+    );
   });
   const error = settingsQuery.error ?? saveMutation.error;
   const selectedMode = saveMutation.isPending

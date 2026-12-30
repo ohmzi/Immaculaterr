@@ -1,5 +1,6 @@
 import { SettingsPage } from '@/pages/VaultPage';
 import { CollectionLibraryViewCard } from '@/pages/command-center/CollectionLibraryViewCard';
+import { FriendsHomePinningControls } from '@/pages/command-center/FriendsHomePinningControls';
 import {
   useMutation,
   useQueries,
@@ -4461,6 +4462,8 @@ export function CommandCenterPage() {
                 </div>
               </div>
             ) : null}
+
+            <FriendsHomePinningControls users={plexMonitoringUsersQuery.data?.users ?? []} />
             </div>
           </div>
 
