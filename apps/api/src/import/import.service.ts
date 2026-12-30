@@ -1113,7 +1113,7 @@ export class ImportService {
 
     const googleEnabled = pickBool(settings, 'google.enabled') ?? false;
     const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(secrets, 'google.searchEngineId');
+    const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
 
     const recCount = pickNumber(settings, 'recommendations.count') ?? 50;
     const upcomingPercent =
