@@ -13,6 +13,7 @@ describe('security/secretRef contracts', () => {
         findUnique: jest.fn(async () => ({
           value: JSON.stringify({
             radarr: { apiKey: currentSecret },
+            keenable: { apiKey: 'keenable-v1' },
           }),
         })),
         upsert: jest.fn(),
@@ -69,6 +70,27 @@ describe('security/secretRef contracts', () => {
     const refV2 = second.secretRefs.radarr;
 
     expect(refV2).not.toBe(refV1);
+  });
+
+  it('issues a keenable secretRef without exposing the key', async () => {
+    const { service } = makeService('radarr-v1');
+    const publicSettings = await service.getPublicSettings('u1');
+
+    expect(JSON.stringify(publicSettings)).not.toContain('keenable-v1');
+    await expect(
+      service.resolveServiceSecretRef({
+        userId: 'u1',
+        service: 'keenable',
+        secretRef: publicSettings.secretRefs.keenable,
+      }),
+    ).resolves.toBe('keenable-v1');
+    await expect(
+      service.resolveServiceSecretRef({
+        userId: 'u1',
+        service: 'radarr',
+        secretRef: publicSettings.secretRefs.keenable,
+      }),
+    ).rejects.toThrow();
   });
 
   it('resolves valid secretRefs and rejects stale/forged refs', async () => {

@@ -166,6 +166,13 @@ export const VAULT_SEARCH_TARGETS: ToolbarSearchTarget[] = [
     hash: 'vault-google',
   }),
   createToolbarSearchTarget({
+    id: 'vault-keenable',
+    title: 'Keenable Search',
+    area: 'Vault',
+    route: '/vault',
+    hash: 'vault-keenable',
+  }),
+  createToolbarSearchTarget({
     id: 'vault-openai',
     title: 'OpenAI',
     area: 'Vault',

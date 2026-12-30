@@ -197,4 +197,28 @@ describe('buildImmaculateTastePointsReport', () => {
       ],
     });
   });
+
+  it.each([
+    ['keenable', 'Keenable'],
+    ['google', 'Google'],
+    [undefined, 'Google'],
+  ])('labels web search results from %s as %s', (provider, label) => {
+    const report = buildImmaculateTastePointsReport({
+      ctx: createCtx('immaculateTastePoints'),
+      raw: {
+        mediaType: 'movie',
+        recommendationDebug: {
+          googleEnabled: true,
+          ...(provider ? { webSearchProvider: provider } : {}),
+          googleSuggestedTitles: ['Flow'],
+          used: { google: true },
+        },
+      },
+    });
+
+    expect(report.tasks.flatMap((task) => task.facts ?? [])).toContainEqual({
+      label,
+      value: { count: 1, unit: 'movies', items: ['Flow'] },
+    });
+  });
 });

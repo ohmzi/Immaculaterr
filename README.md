@@ -168,7 +168,8 @@ Plex and TMDB keys. That's enough for collections. Then turn on Auto-Run in Task
 | **Seerr**    | ➖       | A single request route instead of sending to Radarr/Sonarr        |
 | **Tautulli** | ⬜       | Richer watch history for Cutting Room                             |
 | **OpenAI**   | ⬜       | Widening or refining recommendation results                       |
-| **Google**   | ⬜       | Widening or refining recommendation results                       |
+| **Keenable** | ⬜       | Web search for widening recommendation results                    |
+| **Google**   | ⬜       | Web search for the same; Google ends this API on 1 January 2027   |
 
 ✅ required · ➖ one of these to fetch missing titles · ⬜ optional
 

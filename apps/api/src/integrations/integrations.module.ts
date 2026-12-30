@@ -13,6 +13,7 @@ import { TmdbModule } from '../tmdb/tmdb.module';
 import { IntegrationsController } from './integrations.controller';
 import { IntegrationsConnectivityMonitorService } from './integrations-connectivity-monitor.service';
 import { ArrInstanceModule } from '../arr-instances/arr-instance.module';
+import { WebSearchModule } from '../web-search/web-search.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ArrInstanceModule } from '../arr-instances/arr-instance.module';
     TautulliModule,
     ArrInstanceModule,
     JobsModule,
+    WebSearchModule,
   ],
   controllers: [IntegrationsController],
   providers: [IntegrationsConnectivityMonitorService],

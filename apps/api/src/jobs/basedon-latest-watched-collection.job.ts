@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { resolveWebSearchConfig } from '../web-search/web-search-config.utils';
+import { webSearchProviderLabel } from '../web-search/web-search-format.utils';
 import { truncateErrorMessage } from '../log.utils';
 import { PrismaService } from '../db/prisma.service';
 import { PlexServerService } from '../plex/plex-server.service';
@@ -453,13 +455,7 @@ export class BasedonLatestWatchedCollectionJob {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && Boolean(openAiApiKey);
 
-    const googleEnabledFlag = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
-    const googleEnabled =
-      googleEnabledFlag &&
-      Boolean(googleApiKey) &&
-      Boolean(googleSearchEngineId);
+    const webSearch = resolveWebSearchConfig(settings, secrets);
 
     const recCountRaw = pickNumber(settings, 'recommendations.count') ?? 10;
     const recCount = Math.max(
@@ -501,7 +497,7 @@ export class BasedonLatestWatchedCollectionJob {
       movieLibraryName,
       movieSectionKey,
       openAiEnabled,
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
       recCount,
       upcomingPercent,
       collectionLimit,
@@ -535,9 +531,7 @@ export class BasedonLatestWatchedCollectionJob {
           openai: openAiEnabled
             ? { apiKey: openAiApiKey, model: openAiModel }
             : null,
-          google: googleEnabled
-            ? { apiKey: googleApiKey, searchEngineId: googleSearchEngineId }
-            : null,
+          webSearch,
         }),
       { ctx, label: 'recommendations: build similar movie titles' },
     );
@@ -573,7 +567,8 @@ export class BasedonLatestWatchedCollectionJob {
 
     const changeOfTasteDebug: JsonObject = {
       pipeline: 'change_of_taste',
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
+      googleEnabled: Boolean(webSearch),
       openAiEnabled,
       used: {
         tmdb: true,
@@ -1637,13 +1632,7 @@ export class BasedonLatestWatchedCollectionJob {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && Boolean(openAiApiKey);
 
-    const googleEnabledFlag = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
-    const googleEnabled =
-      googleEnabledFlag &&
-      Boolean(googleApiKey) &&
-      Boolean(googleSearchEngineId);
+    const webSearch = resolveWebSearchConfig(settings, secrets);
 
     const recCountRaw = pickNumber(settings, 'recommendations.count') ?? 10;
     const recCount = Math.max(
@@ -1684,7 +1673,7 @@ export class BasedonLatestWatchedCollectionJob {
       tvLibraryName,
       tvSectionKey,
       openAiEnabled,
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
       recCount,
       upcomingPercent,
       collectionLimit,
@@ -1718,9 +1707,7 @@ export class BasedonLatestWatchedCollectionJob {
           openai: openAiEnabled
             ? { apiKey: openAiApiKey, model: openAiModel }
             : null,
-          google: googleEnabled
-            ? { apiKey: googleApiKey, searchEngineId: googleSearchEngineId }
-            : null,
+          webSearch,
         }),
       { ctx, label: 'recommendations: build similar tv titles' },
     );
@@ -1756,7 +1743,8 @@ export class BasedonLatestWatchedCollectionJob {
 
     const changeOfTasteDebug: JsonObject = {
       pipeline: 'change_of_taste',
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
+      googleEnabled: Boolean(webSearch),
       openAiEnabled,
       used: {
         tmdb: true,
@@ -3145,7 +3133,7 @@ function buildWatchedLatestCollectionReport(params: {
     );
 
     recFacts.push({
-      label: `${name} — Google`,
+      label: `${name} — ${webSearchProviderLabel(recommendationDebug?.webSearchProvider)}`,
       value: !googleEnabled
         ? 'Not enabled'
         : googleUsed

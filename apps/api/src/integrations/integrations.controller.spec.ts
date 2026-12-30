@@ -29,6 +29,7 @@ describe('IntegrationsController plex libraries', () => {
         tmdb: 'tmdb.apiKey',
         seerr: 'seerr.apiKey',
         google: 'google.apiKey',
+        keenable: 'keenable.apiKey',
         openai: 'openai.apiKey',
       };
       const path = secretPathByService[service];
@@ -72,6 +73,7 @@ describe('IntegrationsController plex libraries', () => {
     const seerr = {
       testConnection: jest.fn(),
     };
+    const keenable = { testConnection: jest.fn() };
     const arrInstances = {};
     const jobsService = { runJob: jest.fn() };
     const controller = new IntegrationsController(
@@ -89,6 +91,7 @@ describe('IntegrationsController plex libraries', () => {
       {} as never,
       arrInstances as never,
       jobsService as never,
+      keenable as never,
     );
     return {
       controller,
@@ -98,6 +101,7 @@ describe('IntegrationsController plex libraries', () => {
       plexServer,
       plexUsers,
       seerr,
+      keenable,
       arrInstances,
       jobsService,
     };
@@ -892,5 +896,34 @@ describe('IntegrationsController plex libraries', () => {
         toBody({ libraryViewMode: 'hideEverything' }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
+  });
+
+  it('POST /test/keenable uses the stored key', async () => {
+    const { controller, settingsService, keenable } = makeController();
+    settingsService.getInternalSettings.mockResolvedValue({
+      settings: {},
+      secrets: { keenable: { apiKey: 'stored-key' } },
+    });
+    keenable.testConnection.mockResolvedValue({ ok: true });
+
+    await expect(
+      controller.testSaved({ user: { id: 'u1' } } as never, 'keenable', {}),
+    ).resolves.toMatchObject({ ok: true });
+    expect(keenable.testConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'stored-key' }),
+    );
+  });
+
+  it('POST /test/keenable rejects when no key is available', async () => {
+    const { controller, settingsService, keenable } = makeController();
+    settingsService.getInternalSettings.mockResolvedValue({
+      settings: {},
+      secrets: {},
+    });
+
+    await expect(
+      controller.testSaved({ user: { id: 'u1' } } as never, 'keenable', {}),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(keenable.testConnection).not.toHaveBeenCalled();
   });
 });

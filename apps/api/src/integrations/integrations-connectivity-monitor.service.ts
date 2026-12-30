@@ -5,6 +5,7 @@ import { SettingsService } from '../settings/settings.service';
 import { errToMessage, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
 import { fetchWithTransientRetry } from '../http.utils';
+import { KeenableService } from '../web-search/keenable.service';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -51,6 +52,7 @@ type ServiceKey =
   | 'sonarr'
   | 'openai'
   | 'google'
+  | 'keenable'
   | 'seerr'
   | 'tautulli';
 type ServiceStatus = 'unknown' | 'not_configured' | 'online' | 'offline';
@@ -65,6 +67,8 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
   private static readonly INTERVAL_MS = 5 * 60_000;
   private static readonly OFFLINE_REMINDER_MS = 15 * 60_000;
   private static readonly FAILS_TO_MARK_OFFLINE = 2;
+  // A probe is a real search that counts against the account's monthly allowance.
+  private static readonly KEENABLE_PROBE_INTERVAL_MS = 60 * 60_000;
 
   private readonly state = new Map<
     ServiceKey,
@@ -75,6 +79,8 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
       lastNoisyOfflineLogAtMs: number | null;
     }
   >();
+
+  private lastKeenableProbe: { apiKey: string; atMs: number } | null = null;
 
   onModuleInit() {
     setTimeout(() => void this.checkOnce(), 12_000);
@@ -174,7 +180,7 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
     const sec = secrets;
 
     // allSettled, not all: every integration here is optional, so one of them
-    // throwing must not abandon the other six with stale statuses. Rejections
+    // throwing must not abandon the others with stale statuses. Rejections
     // are logged rather than swallowed.
     const settled = await Promise.allSettled([
       this.checkTmdb(s, sec),
@@ -184,6 +190,7 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
       this.checkTautulli(s, sec),
       this.checkOpenAi(s, sec),
       this.checkGoogle(s, sec),
+      this.checkKeenable(s, sec),
     ]);
     for (const outcome of settled) {
       if (outcome.status === 'rejected') {
@@ -197,6 +204,7 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settingsService: SettingsService,
+    private readonly keenable: KeenableService,
   ) {}
 
   private async checkTmdb(
@@ -412,12 +420,64 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
     });
   }
 
+  private async checkKeenable(
+    settings: Record<string, unknown>,
+    secrets: Record<string, unknown>,
+  ) {
+    const apiKey = pickString(secrets, 'keenable.apiKey');
+    if (pickBool(settings, 'keenable.enabled') !== true || !apiKey) {
+      this.lastKeenableProbe = null;
+      this.setStatus('keenable', 'not_configured', null, {
+        reason: 'disabled_or_missing',
+      });
+      return;
+    }
+
+    const last = this.lastKeenableProbe;
+    const now = Date.now();
+    if (
+      last?.apiKey === apiKey &&
+      now - last.atMs <
+        IntegrationsConnectivityMonitorService.KEENABLE_PROBE_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.lastKeenableProbe = { apiKey, atMs: now };
+
+    try {
+      await this.keenable.search({
+        apiKey,
+        query: 'immaculaterr',
+        numResults: 1,
+      });
+      this.recordProbeSuccess('keenable', Date.now() - now);
+    } catch (err) {
+      this.recordProbeFailure('keenable', errToMessage(err), Date.now() - now);
+    }
+  }
+
+  private recordProbeSuccess(key: ServiceKey, ms: number) {
+    this.getState(key).consecutiveFails = 0;
+    this.setStatus(key, 'online', null, { ms });
+  }
+
+  private recordProbeFailure(key: ServiceKey, message: string, ms: number) {
+    const st = this.getState(key);
+    st.consecutiveFails += 1;
+    st.lastError = message;
+    if (
+      st.consecutiveFails >=
+      IntegrationsConnectivityMonitorService.FAILS_TO_MARK_OFFLINE
+    ) {
+      this.setStatus(key, 'offline', message, { ms });
+    }
+  }
+
   private async probeHttp(
     key: ServiceKey,
     url: string,
     params: { headers: Record<string, string>; timeoutMs: number },
   ) {
-    const st = this.getState(key);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), params.timeoutMs);
     const startedAt = Date.now();
@@ -433,34 +493,16 @@ export class IntegrationsConnectivityMonitorService implements OnModuleInit {
       const ms = Date.now() - startedAt;
 
       if (res.ok) {
-        st.consecutiveFails = 0;
-        this.setStatus(key, 'online', null, { ms });
+        this.recordProbeSuccess(key, ms);
         return;
       }
 
       const body = await res.text().catch(() => '');
       const msg =
         `HTTP ${res.status} ${truncateForLog(body, LOG_BODY_MAX_LENGTH)}`.trim();
-      st.consecutiveFails += 1;
-      st.lastError = msg;
-
-      if (
-        st.consecutiveFails >=
-        IntegrationsConnectivityMonitorService.FAILS_TO_MARK_OFFLINE
-      ) {
-        this.setStatus(key, 'offline', msg, { ms });
-      }
+      this.recordProbeFailure(key, msg, ms);
     } catch (err) {
-      const ms = Date.now() - startedAt;
-      const msg = errToMessage(err);
-      st.consecutiveFails += 1;
-      st.lastError = msg;
-      if (
-        st.consecutiveFails >=
-        IntegrationsConnectivityMonitorService.FAILS_TO_MARK_OFFLINE
-      ) {
-        this.setStatus(key, 'offline', msg, { ms });
-      }
+      this.recordProbeFailure(key, errToMessage(err), Date.now() - startedAt);
     } finally {
       clearTimeout(timeout);
     }

@@ -43,7 +43,7 @@ Major Features Include
   - Use genre and audio-language filters to build focused lanes like animation, family, or specific-language picks.
 - **Recommendation engine**:
   - TMDB is the main source.
-  - Google and OpenAI are optional helpers for widening or refining results.
+  - Web search (Keenable or Google) and OpenAI are optional helpers for widening or refining results.
   - You can tune the mix between titles available now and future releases.
 - **Download routing**:
   - Send missing titles directly to Radarr and Sonarr, or route them through Seerr on a per-task basis.
@@ -78,7 +78,7 @@ Major Features Include
   - Password recovery uses security questions.
 - **Integrations**:
   - Required: Plex. For fetching what is missing: Radarr, Sonarr, or Seerr.
-  - For metadata and discovery: TMDB, with Google and OpenAI as optional helpers.
+  - For metadata and discovery: TMDB, with web search (Keenable or Google) and OpenAI as optional helpers.
   - Optional: Tautulli, which gives Cutting Room richer watch history than Plex alone. It has its own setup-wizard step and a testable Vault card, and everything works without it.
 - **Day-to-day usability**:
   - Search with `Ctrl/Cmd+K` (or `/`) to jump to any page, and it finds FAQ answers too.
@@ -241,5 +241,5 @@ Source code: the public repository does not grant permission to use, copy, modif
 
 Official Docker images and release artifacts: you may download and run the unmodified official artifacts published by the project owner for personal, noncommercial self-hosting only. Redistribution, resale, derivative images, repackaging, and commercial use are not allowed without separate written permission.
 
-This project uses publicly available APIs and integrates with third‑party services (Plex, Radarr, Sonarr, TMDB, OpenAI, Google).
+This project uses publicly available APIs and integrates with third‑party services (Plex, Radarr, Sonarr, TMDB, OpenAI, Keenable, Google).
 You are responsible for complying with their respective terms of service. Immaculaterr is not affiliated with or endorsed by those services.

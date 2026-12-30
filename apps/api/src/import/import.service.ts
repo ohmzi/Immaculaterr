@@ -4,6 +4,10 @@ import { PrismaService } from '../db/prisma.service';
 import { TmdbService } from '../tmdb/tmdb.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
 import { SettingsService } from '../settings/settings.service';
+import {
+  resolveWebSearchConfig,
+  type WebSearchConfig,
+} from '../web-search/web-search-config.utils';
 import { WatchedCollectionsRefresherService } from '../watched-movie-recommendations/watched-collections-refresher.service';
 import { PlexServerService } from '../plex/plex-server.service';
 import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
@@ -44,14 +48,9 @@ type RecommendationOpenAiConfig = {
   model?: string | null;
 };
 
-type RecommendationGoogleConfig = {
-  apiKey: string;
-  searchEngineId: string;
-};
-
 type SeedRecommendationProviders = {
   openai: RecommendationOpenAiConfig | null;
-  google: RecommendationGoogleConfig | null;
+  webSearch: WebSearchConfig | null;
 };
 
 type SeedResult = {
@@ -264,30 +263,15 @@ export class ImportService {
     openAiEnabled: boolean;
     openAiApiKey: string;
     openAiModel: string | null;
-    googleEnabled: boolean;
-    googleApiKey: string;
-    googleSearchEngineId: string;
+    webSearch: WebSearchConfig | null;
   }): SeedRecommendationProviders {
-    const {
-      openAiEnabled,
-      openAiApiKey,
-      openAiModel,
-      googleEnabled,
-      googleApiKey,
-      googleSearchEngineId,
-    } = params;
+    const { openAiEnabled, openAiApiKey, openAiModel, webSearch } = params;
 
     return {
       openai: openAiEnabled
         ? { apiKey: openAiApiKey, model: openAiModel }
         : null,
-      google:
-        googleEnabled && googleApiKey && googleSearchEngineId
-          ? {
-              apiKey: googleApiKey,
-              searchEngineId: googleSearchEngineId,
-            }
-          : null,
+      webSearch,
     };
   }
 
@@ -319,7 +303,7 @@ export class ImportService {
       webContextFraction,
       upcomingPercent,
       openai: providers.openai,
-      google: providers.google,
+      webSearch: providers.webSearch,
     });
     const contrast = await this.recommendations.buildChangeOfTasteMovieTitles({
       ctx,
@@ -370,7 +354,7 @@ export class ImportService {
       webContextFraction,
       upcomingPercent,
       openai: providers.openai,
-      google: providers.google,
+      webSearch: providers.webSearch,
     });
     const contrast = await this.recommendations.buildChangeOfTasteTvTitles({
       ctx,
@@ -1113,10 +1097,6 @@ export class ImportService {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && !!openAiApiKey;
 
-    const googleEnabled = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(secrets, 'google.searchEngineId');
-
     const recCount = pickNumber(settings, 'recommendations.count') ?? 50;
     const upcomingPercent =
       pickNumber(settings, 'recommendations.upcomingPercent') ?? 25;
@@ -1137,9 +1117,7 @@ export class ImportService {
       openAiEnabled,
       openAiApiKey,
       openAiModel,
-      googleEnabled,
-      googleApiKey,
-      googleSearchEngineId,
+      webSearch: resolveWebSearchConfig(settings, secrets),
     });
 
     for (let i = 0; i < matchedEntries.length; i++) {

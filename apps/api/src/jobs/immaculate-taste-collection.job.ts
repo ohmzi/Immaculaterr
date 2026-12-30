@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { resolveWebSearchConfig } from '../web-search/web-search-config.utils';
+import { webSearchProviderLabel } from '../web-search/web-search-format.utils';
 import { truncateErrorMessage } from '../log.utils';
 import { PrismaService } from '../db/prisma.service';
 import { PlexServerService } from '../plex/plex-server.service';
@@ -622,13 +624,7 @@ export class ImmaculateTasteCollectionJob {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && Boolean(openAiApiKey);
 
-    const googleEnabledFlag = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
-    const googleEnabled =
-      googleEnabledFlag &&
-      Boolean(googleApiKey) &&
-      Boolean(googleSearchEngineId);
+    const webSearch = resolveWebSearchConfig(settings, secrets);
 
     const suggestionsPerRunRaw =
       pickNumber(settings, 'recommendations.count') ??
@@ -684,7 +680,7 @@ export class ImmaculateTasteCollectionJob {
       seedGenres,
       seedAudioLanguages,
       openAiEnabled,
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
       suggestionsPerRun,
       upcomingPercent,
       maxPoints,
@@ -821,7 +817,7 @@ export class ImmaculateTasteCollectionJob {
       Math.max(suggestionsPerRun, Math.max(1, suggestionsPerRun * 2)),
     );
 
-    // --- Recommend (tiered pipeline: Google -> OpenAI -> TMDb) ---
+    // --- Recommend (tiered pipeline: web search -> OpenAI -> TMDb) ---
     const recs = await withJobRetry(
       () =>
         this.recommendations.buildSimilarMovieTitles({
@@ -835,9 +831,7 @@ export class ImmaculateTasteCollectionJob {
           openai: openAiEnabled
             ? { apiKey: openAiApiKey, model: openAiModel }
             : null,
-          google: googleEnabled
-            ? { apiKey: googleApiKey, searchEngineId: googleSearchEngineId }
-            : null,
+          webSearch,
         }),
       { ctx, label: 'recommendations: build similar movie titles' },
     );
@@ -2059,13 +2053,7 @@ export class ImmaculateTasteCollectionJob {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && Boolean(openAiApiKey);
 
-    const googleEnabledFlag = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
-    const googleEnabled =
-      googleEnabledFlag &&
-      Boolean(googleApiKey) &&
-      Boolean(googleSearchEngineId);
+    const webSearch = resolveWebSearchConfig(settings, secrets);
 
     const suggestionsPerRunRaw =
       pickNumber(settings, 'recommendations.count') ??
@@ -2121,7 +2109,7 @@ export class ImmaculateTasteCollectionJob {
       seedGenres,
       seedAudioLanguages,
       openAiEnabled,
-      googleEnabled,
+      webSearchProvider: webSearch?.provider ?? null,
       suggestionsPerRun,
       upcomingPercent,
       maxPoints,
@@ -2273,9 +2261,7 @@ export class ImmaculateTasteCollectionJob {
           openai: openAiEnabled
             ? { apiKey: openAiApiKey, model: openAiModel }
             : null,
-          google: googleEnabled
-            ? { apiKey: googleApiKey, searchEngineId: googleSearchEngineId }
-            : null,
+          webSearch,
         }),
       { ctx, label: 'recommendations: build similar tv titles' },
     );
@@ -4260,7 +4246,7 @@ export function buildImmaculateTastePointsReport(params: {
     { label: 'Seed', value: seedTitle },
     { label: 'Seed year', value: asNum(raw.seedYear) },
     {
-      label: 'Google',
+      label: webSearchProviderLabel(recommendationDebug?.webSearchProvider),
       value: !googleEnabled
         ? 'Not enabled'
         : googleUsed

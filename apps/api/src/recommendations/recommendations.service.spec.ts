@@ -82,6 +82,8 @@ function createMovieRecommendationService(options?: {
     discoverGlobalLanguageTvCandidates: jest.fn().mockResolvedValue([]),
     discoverHiddenGemMovieCandidates: jest.fn().mockResolvedValue([]),
     discoverHiddenGemTvCandidates: jest.fn().mockResolvedValue([]),
+    searchMovie: jest.fn().mockResolvedValue([]),
+    searchTv: jest.fn().mockResolvedValue([]),
     getMovieRecommendationMetadata: jest
       .fn()
       .mockImplementation(({ tmdbId }: { tmdbId: number }) =>
@@ -94,10 +96,8 @@ function createMovieRecommendationService(options?: {
       ),
   };
 
-  const google = {
-    search: jest.fn(),
-    formatForPrompt: jest.fn(),
-  };
+  const google = { search: jest.fn() };
+  const keenable = { search: jest.fn() };
 
   const openai = {
     selectFromCandidates: jest.fn(),
@@ -111,9 +111,11 @@ function createMovieRecommendationService(options?: {
       tmdb as never,
       google as never,
       openai as never,
+      keenable as never,
     ),
     tmdb,
     google,
+    keenable,
     openai,
   };
 }
@@ -168,7 +170,7 @@ describe('RecommendationsService', () => {
       count: 10,
       webContextFraction: 0,
       openai: null,
-      google: null,
+      webSearch: null,
     });
 
     expect(result.strategy).toBe('tmdb');
@@ -229,7 +231,7 @@ describe('RecommendationsService', () => {
       count: 10,
       webContextFraction: 0,
       openai: null,
-      google: null,
+      webSearch: null,
     });
 
     expect(result.strategy).toBe('tmdb');
@@ -407,7 +409,7 @@ describe('RecommendationsService', () => {
       count: 10,
       webContextFraction: 0,
       openai: null,
-      google: null,
+      webSearch: null,
     });
 
     expect(result.titles).toHaveLength(10);
@@ -454,7 +456,7 @@ describe('RecommendationsService', () => {
       count: 6,
       webContextFraction: 0,
       openai: null,
-      google: null,
+      webSearch: null,
     });
 
     expect(result.strategy).toBe('tmdb');
@@ -490,9 +492,162 @@ describe('RecommendationsService', () => {
       count: 5,
       webContextFraction: 0,
       openai: null,
-      google: null,
+      webSearch: null,
     });
 
     expect([...result.titles].sort()).toEqual(['وثائقي', 'رحلة'].sort());
+  });
+
+  describe('web search', () => {
+    const KEENABLE = { provider: 'keenable' as const, apiKey: 'keen-key' };
+    const GOOGLE = {
+      provider: 'google' as const,
+      apiKey: 'google-key',
+      searchEngineId: 'cse-1',
+    };
+    const WEB_RESULTS = {
+      results: [
+        {
+          title: 'Found Online',
+          snippet: 'A list',
+          link: 'https://a.test',
+        },
+      ],
+      meta: { requested: 3, returned: 1 },
+    };
+    const TMDB_MATCH = {
+      id: 700,
+      title: 'Found Online',
+      name: 'Found Online',
+      release_date: '2024-01-01',
+      first_air_date: '2024-01-01',
+      vote_average: 9.5,
+      vote_count: 5000,
+      popularity: 300,
+    };
+
+    function setup() {
+      const mocks = createMovieRecommendationService();
+      const pools = {
+        seed: { genreIds: [878, 18] },
+        meta: { today: '2026-04-12' },
+        released: Array.from({ length: 10 }, (_, index) =>
+          buildCandidate({ tmdbId: index + 1, title: `Pick ${index + 1}` }),
+        ),
+        upcoming: [],
+        unknown: [],
+      };
+      mocks.tmdb.getSplitRecommendationCandidatePools.mockResolvedValue(pools);
+      mocks.tmdb.getSplitTvRecommendationCandidatePools.mockResolvedValue(
+        pools,
+      );
+      mocks.tmdb.searchMovie.mockResolvedValue([TMDB_MATCH]);
+      mocks.tmdb.searchTv.mockResolvedValue([TMDB_MATCH]);
+      const ctx = createContext();
+      const build =
+        (method: 'buildSimilarMovieTitles' | 'buildSimilarTvTitles') =>
+        (webSearch: typeof KEENABLE | typeof GOOGLE | null) =>
+          mocks.service[method]({
+            ctx,
+            seedTitle: 'Seed',
+            seedYear: 2024,
+            tmdbApiKey: 'tmdb-key',
+            count: 10,
+            webContextFraction: 0.3,
+            openai: null,
+            webSearch,
+          });
+      return {
+        ...mocks,
+        ctx,
+        movies: build('buildSimilarMovieTitles'),
+        shows: build('buildSimilarTvTitles'),
+      };
+    }
+
+    it.each(['movies', 'shows'] as const)(
+      'searches keenable only and adds what it finds for %s',
+      async (kind) => {
+        const mocks = setup();
+        mocks.keenable.search.mockResolvedValue(WEB_RESULTS);
+
+        const result = await mocks[kind](KEENABLE);
+
+        expect(mocks.keenable.search).toHaveBeenCalledWith({
+          apiKey: 'keen-key',
+          query: expect.stringContaining('upcoming') as string,
+          numResults: 3,
+        });
+        expect(mocks.google.search).not.toHaveBeenCalled();
+        expect(result.titles).toContain('Found Online');
+        expect(result.debug).toMatchObject({
+          webSearchProvider: 'keenable',
+          googleEnabled: true,
+          googleTmdbAdded: 1,
+          used: { google: true },
+        });
+      },
+    );
+
+    it.each(['movies', 'shows'] as const)(
+      'passes the engine id when google is the provider for %s',
+      async (kind) => {
+        const mocks = setup();
+        mocks.google.search.mockResolvedValue(WEB_RESULTS);
+
+        const result = await mocks[kind](GOOGLE);
+
+        expect(mocks.google.search).toHaveBeenCalledWith(
+          expect.objectContaining({ apiKey: 'google-key', cseId: 'cse-1' }),
+        );
+        expect(mocks.keenable.search).not.toHaveBeenCalled();
+        expect(result.debug['webSearchProvider']).toBe('google');
+      },
+    );
+
+    it.each(['movies', 'shows'] as const)(
+      'still returns %s and says why when the search fails',
+      async (kind) => {
+        const mocks = setup();
+        mocks.keenable.search.mockRejectedValue(
+          new Error('Keenable search failed: HTTP 402 insufficient_credits'),
+        );
+
+        const result = await mocks[kind](KEENABLE);
+
+        expect(result.titles).toHaveLength(10);
+        expect(mocks.ctx.warn).toHaveBeenCalledWith(
+          expect.stringContaining('keenable failed'),
+          { error: expect.stringContaining('HTTP 402') as string },
+        );
+      },
+    );
+
+    it('pauses only the provider that failed', async () => {
+      const mocks = setup();
+      mocks.google.search.mockRejectedValue(new Error('HTTP 410'));
+      mocks.keenable.search.mockResolvedValue(WEB_RESULTS);
+
+      await mocks.movies(GOOGLE);
+      await mocks.movies(GOOGLE);
+      await mocks.movies(KEENABLE);
+
+      expect(mocks.google.search).toHaveBeenCalledTimes(1);
+      expect(mocks.keenable.search).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the step when no provider is configured', async () => {
+      const mocks = setup();
+
+      const result = await mocks.movies(null);
+
+      expect(mocks.google.search).not.toHaveBeenCalled();
+      expect(mocks.keenable.search).not.toHaveBeenCalled();
+      expect(result.titles).toHaveLength(10);
+      expect(result.debug).toMatchObject({
+        webSearchProvider: null,
+        googleEnabled: false,
+      });
+    });
   });
 });
