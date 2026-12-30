@@ -1,6 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { fetchWithTransientRetry } from '../http.utils';
 import { XMLParser } from 'fast-xml-parser';
+import type { PlexCollectionMode } from './plex-collection-view.utils';
 import { normalizeCollectionTitle } from './plex-collections.utils';
 import { sanitizeUrlForLogs, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
@@ -2757,6 +2758,23 @@ export class PlexServerService {
       normalizeBaseUrl(baseUrl),
     );
     url.searchParams.set('collectionSort', String(sortValue));
+    await this.fetchNoContent(url.toString(), token, 'PUT', 20000);
+  }
+
+  async setCollectionMode(params: {
+    baseUrl: string;
+    token: string;
+    collectionRatingKey: string;
+    mode: PlexCollectionMode;
+  }): Promise<void> {
+    const { baseUrl, token, collectionRatingKey, mode } = params;
+
+    // PlexAPI uses: /library/metadata/<collectionRatingKey>/prefs?collectionMode=<-1|0|1|2>
+    const url = new URL(
+      `library/metadata/${encodeURIComponent(collectionRatingKey)}/prefs`,
+      normalizeBaseUrl(baseUrl),
+    );
+    url.searchParams.set('collectionMode', String(mode));
     await this.fetchNoContent(url.toString(), token, 'PUT', 20000);
   }
 

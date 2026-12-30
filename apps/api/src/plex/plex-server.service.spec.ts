@@ -214,3 +214,36 @@ describe('PlexServerService entity decoding', () => {
     expect(details?.media[0]?.parts[0]?.file).toBe('/media/و & x.mkv');
   });
 });
+
+describe('PlexServerService collection mode', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  it.each([-1, 2] as const)(
+    'writes collectionMode %i to the collection prefs',
+    async (mode) => {
+      fetchMock.mockResolvedValue(new Response('', { status: 200 }));
+
+      await new PlexServerService().setCollectionMode({
+        baseUrl: 'http://plex.local:32400',
+        token: 'plex-token',
+        collectionRatingKey: '123',
+        mode,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toContain(
+        `/library/metadata/123/prefs?collectionMode=${mode}`,
+      );
+      expect(init?.method).toBe('PUT');
+    },
+  );
+});
