@@ -1,5 +1,4 @@
 import { BadGatewayException, Logger } from '@nestjs/common';
-import { GoogleService } from '../google/google.service';
 import { KeenableService } from './keenable.service';
 
 const API_KEY = 'keen_secret_123';
@@ -185,18 +184,5 @@ describe('KeenableService', () => {
       results: [{ title: 'One', snippet: 'First', link: 'https://a.test' }],
       meta: { requested: 1, returned: 1 },
     });
-  });
-
-  it('formats results for the prompt exactly as Google does', () => {
-    const results = [
-      { title: 'One', snippet: 'First', link: 'https://a.test' },
-      { title: '', snippet: 'Untitled', link: 'https://b.test' },
-      { title: 'No snippet', snippet: '', link: 'https://c.test' },
-    ];
-
-    expect(service.formatForPrompt(results)).toBe(
-      new GoogleService().formatForPrompt(results),
-    );
-    expect(service.formatForPrompt(results)).toContain('Snippet: First');
   });
 });

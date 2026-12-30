@@ -456,7 +456,11 @@ describe('ImportService', () => {
 
       expect(recommendations.buildSimilarMovieTitles).toHaveBeenCalledWith(
         expect.objectContaining({
-          google: { apiKey: 'google-key', searchEngineId: 'cse-1' },
+          webSearch: {
+            provider: 'google',
+            apiKey: 'google-key',
+            searchEngineId: 'cse-1',
+          },
         }),
       );
     });

@@ -1,7 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
-import { formatWebSearchResultsForPrompt } from '../web-search/web-search-format.utils';
 
 type GoogleCseItem = {
   title?: unknown;
@@ -97,10 +96,6 @@ export class GoogleService {
       purpose: 'test',
     });
     return { ok: true, results, meta };
-  }
-
-  formatForPrompt(results: GoogleSearchResult[]): string {
-    return formatWebSearchResultsForPrompt(results);
   }
 
   private coerceWanted(value: number) {

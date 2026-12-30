@@ -1,7 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { KEENABLE_SEARCH_URL } from '../app.constants';
 import { errToMessage, truncateForLog } from '../log.utils';
-import { formatWebSearchResultsForPrompt } from './web-search-format.utils';
 import type { WebSearchResponse, WebSearchResult } from './web-search.types';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -51,10 +50,6 @@ export class KeenableService {
     params: KeenableSearchParams,
   ): Promise<{ ok: true } & WebSearchResponse> {
     return { ok: true, ...(await this.search(params)) };
-  }
-
-  formatForPrompt(results: WebSearchResult[]): string {
-    return formatWebSearchResultsForPrompt(results);
   }
 
   private async requestSearch(params: {
