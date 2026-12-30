@@ -50,4 +50,26 @@ describe('PlexWatchlistService non-Latin titles', () => {
 
     expect(result.attempted).toBe(attempted);
   });
+
+  it('keeps a film whose title is a number', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          `<MediaContainer size="1">
+            <Video ratingKey="a3" type="movie" title="1917" year="2019" />
+          </MediaContainer>`,
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const { items } = await new PlexWatchlistService().listWatchlist({
+      token: 'token',
+      kind: 'movie',
+    });
+
+    expect(items).toEqual([
+      { ratingKey: 'a3', title: '1917', year: 2019, type: 'movie' },
+    ]);
+  });
 });

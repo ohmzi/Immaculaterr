@@ -213,6 +213,64 @@ describe('PlexServerService entity decoding', () => {
     expect(details?.year).toBe(2019);
     expect(details?.media[0]?.parts[0]?.file).toBe('/media/و & x.mkv');
   });
+
+  describe('titles that look like numbers', () => {
+    const respondWith = (rows: string) =>
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            `<MediaContainer size="1" totalSize="1">${rows}</MediaContainer>`,
+            { status: 200 },
+          ),
+        ),
+      );
+
+    it('lists a collection called 300', async () => {
+      respondWith('<Directory ratingKey="43792" title="300" />');
+
+      await expect(
+        new PlexServerService().listCollectionsForSectionKey({
+          ...request,
+          librarySectionKey: '1',
+        }),
+      ).resolves.toEqual([{ ratingKey: '43792', title: '300' }]);
+    });
+
+    it('does not replace a film title with its rating key', async () => {
+      respondWith(
+        '<Video ratingKey="211704" type="movie" title="1917" year="2019"><Guid id="tmdb://530915" /></Video>',
+      );
+
+      await expect(
+        new PlexServerService().listMoviesWithTmdbIdsForSectionKey({
+          ...request,
+          librarySectionKey: '1',
+        }),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          ratingKey: '211704',
+          title: '1917',
+          tmdbId: 530915,
+          year: 2019,
+        }),
+      ]);
+    });
+
+    it('does not replace a show title with its rating key', async () => {
+      respondWith(
+        '<Directory ratingKey="88" type="show" title="24" year="2001"><Guid id="tvdb://76290" /></Directory>',
+      );
+
+      await expect(
+        new PlexServerService().listShowsWithTvdbIdsForSectionKey({
+          ...request,
+          librarySectionKey: '3',
+        }),
+      ).resolves.toEqual([
+        expect.objectContaining({ ratingKey: '88', title: '24', year: 2001 }),
+      ]);
+    });
+  });
 });
 
 describe('PlexServerService collection mode', () => {

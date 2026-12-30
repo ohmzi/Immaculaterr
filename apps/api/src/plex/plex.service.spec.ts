@@ -327,6 +327,35 @@ describe('PlexService.listSharedUsersForServer', () => {
     ]);
   });
 
+  it('keeps a user name made of digits exactly as Plex sent it', async () => {
+    const xmlResponse = (body: string) =>
+      mockResponse({
+        ok: true,
+        status: 200,
+        contentType: 'application/xml',
+        body,
+      });
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        xmlResponse(
+          '<MediaContainer><SharedServer id="1" userID="11" username="007" /></MediaContainer>',
+        ),
+      )
+      .mockResolvedValueOnce(
+        xmlResponse('<MediaContainer />'),
+      ) as unknown as typeof fetch;
+
+    const users = await new PlexService().listSharedUsersForServer({
+      plexToken: 'token',
+      machineIdentifier: 'machine-id',
+    });
+
+    expect(
+      users.map((user) => [user.plexAccountId, user.plexAccountTitle]),
+    ).toEqual([[11, '007']]);
+  });
+
   it('preserves access tokens returned by shared-user discovery', async () => {
     const fetchMock = jest.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
