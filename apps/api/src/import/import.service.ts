@@ -6,6 +6,7 @@ import { RecommendationsService } from '../recommendations/recommendations.servi
 import { SettingsService } from '../settings/settings.service';
 import { WatchedCollectionsRefresherService } from '../watched-movie-recommendations/watched-collections-refresher.service';
 import { PlexServerService } from '../plex/plex-server.service';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
 import {
   buildUserCollectionName,
   RECENTLY_WATCHED_MOVIE_COLLECTION_BASE_NAME,
@@ -1535,6 +1536,7 @@ export class ImportService {
           machineIdentifier,
           plexUserId,
           plexUserTitle,
+          libraryViewMode: readCollectionViewMode(settings),
           pinCollections: true,
           movieSections,
           tvSections,

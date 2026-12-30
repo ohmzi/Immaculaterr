@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { truncateErrorMessage } from '../log.utils';
 import { PrismaService } from '../db/prisma.service';
 import { PlexCuratedCollectionsService } from '../plex/plex-curated-collections.service';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
 import {
   CURATED_MOVIE_COLLECTION_HUB_ORDER,
   CURATED_TV_COLLECTION_HUB_ORDER,
@@ -1081,6 +1082,7 @@ export class ImmaculateTasteRefresherJob {
                 kind: 'immaculate_profile',
                 id: profileId,
               },
+              libraryViewMode: readCollectionViewMode(settings),
               pinCollections: true,
               pinTarget,
               collectionHubOrder: movieCollectionHubOrder,
@@ -1565,6 +1567,7 @@ export class ImmaculateTasteRefresherJob {
                 kind: 'immaculate_profile',
                 id: profileId,
               },
+              libraryViewMode: readCollectionViewMode(settings),
               pinCollections: true,
               pinTarget,
               collectionHubOrder: tvCollectionHubOrder,

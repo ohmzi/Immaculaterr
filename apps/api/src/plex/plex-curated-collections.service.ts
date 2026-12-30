@@ -8,6 +8,10 @@ import type {
 import { CollectionArtworkService } from './collection-artwork.service';
 import { PlexServerService } from './plex-server.service';
 import {
+  toPlexCollectionMode,
+  type CollectionViewMode,
+} from './plex-collection-view.utils';
+import {
   CURATED_MOVIE_COLLECTION_HUB_ORDER,
   hasSameCuratedCollectionBase,
   normalizeCollectionTitle,
@@ -63,6 +67,7 @@ export class PlexCuratedCollectionsService {
     pinVisibilityProfile?: PinVisibilityProfile;
     collectionHubOrder?: string[];
     preferredHubTargets?: PreferredHubTarget[];
+    libraryViewMode?: CollectionViewMode;
   }): Promise<JsonObject> {
     const {
       ctx,
@@ -82,6 +87,7 @@ export class PlexCuratedCollectionsService {
       pinVisibilityProfile = 'default',
       collectionHubOrder,
       preferredHubTargets = [],
+      libraryViewMode = 'default',
     } = params;
 
     const mediaType = itemType === 2 ? 'tv' : 'movie';
@@ -684,6 +690,28 @@ export class PlexCuratedCollectionsService {
           error: (err as Error)?.message ?? String(err),
         },
       );
+    }
+
+    // The collection was just recreated, so 'default' already is the library default.
+    if (libraryViewMode !== 'default' && !ctx.dryRun) {
+      try {
+        await this.plexServer.setCollectionMode({
+          baseUrl,
+          token,
+          collectionRatingKey: plexCollectionKey,
+          mode: toPlexCollectionMode(libraryViewMode),
+        });
+      } catch (err) {
+        await ctx.warn(
+          'collection: failed to set library view mode (continuing)',
+          {
+            collectionName,
+            plexCollectionKey,
+            libraryViewMode,
+            error: (err as Error)?.message ?? String(err),
+          },
+        );
+      }
     }
 
     // Apply custom order by moving items

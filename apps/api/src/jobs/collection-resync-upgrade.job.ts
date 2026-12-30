@@ -3,6 +3,10 @@ import { PrismaService } from '../db/prisma.service';
 import { ImmaculateTasteCollectionService } from '../immaculate-taste-collection/immaculate-taste-collection.service';
 import { ImmaculateTasteShowCollectionService } from '../immaculate-taste-collection/immaculate-taste-show-collection.service';
 import {
+  readCollectionViewMode,
+  type CollectionViewMode,
+} from '../plex/plex-collection-view.utils';
+import {
   buildFreshOutMovieCollectionHubOrder,
   buildFreshOutShowCollectionHubOrder,
   buildUserCollectionHubOrder,
@@ -863,6 +867,7 @@ export class CollectionResyncUpgradeJob {
         plexToken,
         machineIdentifier: refresh.machineIdentifier,
         watchedLimit,
+        libraryViewMode: readCollectionViewMode(settings),
       });
       state.phases.recreateCompletedAt = nowIso();
       await this.saveState(state);
@@ -1594,6 +1599,7 @@ export class CollectionResyncUpgradeJob {
     plexToken: string;
     machineIdentifier: string;
     watchedLimit: number;
+    libraryViewMode: CollectionViewMode;
   }): Promise<{
     done: number;
     recreated: number;
@@ -1723,6 +1729,7 @@ export class CollectionResyncUpgradeJob {
                 collectionName: item.targetCollectionName,
                 desiredItems,
                 randomizeOrder: false,
+                libraryViewMode: params.libraryViewMode,
                 pinCollections: true,
                 pinTarget: item.pinTarget,
                 pinVisibilityProfile,

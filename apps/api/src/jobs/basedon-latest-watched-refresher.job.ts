@@ -6,6 +6,7 @@ import { PlexServerService } from '../plex/plex-server.service';
 import { PlexUsersService } from '../plex/plex-users.service';
 import { SettingsService } from '../settings/settings.service';
 import { WatchedCollectionsRefresherService } from '../watched-movie-recommendations/watched-collections-refresher.service';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
 import {
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
@@ -330,6 +331,7 @@ export class BasedonLatestWatchedRefresherJob {
       machineIdentifier,
       plexUserId,
       plexUserTitle,
+      libraryViewMode: readCollectionViewMode(settings),
       pinCollections: true,
       pinTarget,
       movieSections,
@@ -673,6 +675,7 @@ export class BasedonLatestWatchedRefresherJob {
           machineIdentifier,
           plexUserId: user.id,
           plexUserTitle: user.plexAccountTitle,
+          libraryViewMode: readCollectionViewMode(settings),
           pinCollections: true,
           pinTarget,
           movieSections,
