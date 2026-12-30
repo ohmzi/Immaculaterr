@@ -20,13 +20,24 @@ const EPISODE_ITEM = {
   path: '/tv/Lost/s01e01.mkv',
 };
 
+const GIB = 1024 ** 3;
+const MOVIE_WINDOW = { replacementMinMovieGb: 5, replacementMaxMovieGb: 15 };
+const EPISODE_WINDOW = {
+  replacementMinEpisodeGb: 1,
+  replacementMaxEpisodeGb: 4,
+};
+
 type Named = { id: number; name: string };
 type CreatedProfile = {
   name: string;
   formatItems: Array<{ name: string; score: number }>;
 };
 
-function createArr(existing: { profiles?: Named[]; formats?: Named[] }) {
+function createArr(existing: {
+  profiles?: Named[];
+  formats?: Named[];
+  releaseSize?: number;
+}) {
   const formats = [...(existing.formats ?? [])];
   return {
     listTags: jest.fn().mockResolvedValue([{ id: 1, label: 'size-reduction' }]),
@@ -46,6 +57,12 @@ function createArr(existing: { profiles?: Named[]; formats?: Named[] }) {
     ),
     getQualityProfileSchema: jest.fn().mockResolvedValue({ items: [] }),
     createQualityProfile: jest.fn().mockResolvedValue({ id: 55 }),
+    // Fits both windows used below.
+    listReleases: jest
+      .fn()
+      .mockResolvedValue([
+        { size: existing.releaseSize ?? 0, rejected: false, rejections: [] },
+      ]),
   };
 }
 
@@ -56,14 +73,14 @@ function setup(
   } = {},
 ) {
   const radarr = {
-    ...createArr({ profiles: params.profiles }),
+    ...createArr({ profiles: params.profiles, releaseSize: 8 * GIB }),
     listMovies: jest.fn().mockResolvedValue([{ id: 7, movieFileId: 70 }]),
     updateMoviesEditor: jest.fn().mockResolvedValue(undefined),
     deleteMovieFile: jest.fn().mockResolvedValue(undefined),
     searchMovies: jest.fn().mockResolvedValue(undefined),
   };
   const sonarr = {
-    ...createArr({ profiles: params.profiles }),
+    ...createArr({ profiles: params.profiles, releaseSize: 2 * GIB }),
     listSeries: jest.fn().mockResolvedValue([
       {
         id: 3,
@@ -106,14 +123,17 @@ function setup(
     } as never,
   );
   const warn = jest.fn().mockResolvedValue(undefined);
-  const run = async (item: Record<string, unknown>, dryRun = false) => {
+  const run = async (
+    item: Record<string, unknown> | Array<Record<string, unknown>>,
+    dryRun = false,
+  ) => {
     const result = await job.run({
       jobId: 'cuttingRoomLargeFiles',
       runId: 'run-1',
       userId: 'user-1',
       dryRun,
       trigger: 'manual',
-      input: { items: [item] },
+      input: { items: Array.isArray(item) ? item : [item] },
       patchSummary: jest.fn().mockResolvedValue(undefined),
       info: jest.fn().mockResolvedValue(undefined),
       warn,
@@ -250,5 +270,223 @@ describe('CuttingRoomLargeFilesJob replacement window', () => {
     expect(await run(EPISODE_ITEM)).toMatchObject({ replaced: 1, skipped: 0 });
     expect(radarr.deleteMovieFile).toHaveBeenCalledTimes(1);
     expect(sonarr.deleteEpisodeFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CuttingRoomLargeFilesJob release check', () => {
+  const NO_FIT = [{ size: 60 * GIB, rejected: false, rejections: [] }];
+  const MOVIE_B = { ...MOVIE_ITEM, title: 'Ronin', movieId: 8 };
+
+  function expectMovieUntouched(radarr: ReturnType<typeof setup>['radarr']) {
+    expect(radarr.updateMoviesEditor).not.toHaveBeenCalled();
+    expect(radarr.deleteMovieFile).not.toHaveBeenCalled();
+    expect(radarr.searchMovies).not.toHaveBeenCalled();
+  }
+
+  function expectSeriesUntouched(sonarr: ReturnType<typeof setup>['sonarr']) {
+    expect(sonarr.updateSeries).not.toHaveBeenCalled();
+    expect(sonarr.setEpisodeMonitored).not.toHaveBeenCalled();
+    expect(sonarr.deleteEpisodeFile).not.toHaveBeenCalled();
+    expect(sonarr.searchEpisodes).not.toHaveBeenCalled();
+  }
+
+  it('checks, updates, deletes and searches in that order', async () => {
+    const { radarr, run } = setup({ rules: MOVIE_WINDOW });
+
+    expect(await run(MOVIE_ITEM)).toMatchObject({ replaced: 1, skipped: 0 });
+
+    const order = [
+      radarr.listReleases,
+      radarr.updateMoviesEditor,
+      radarr.deleteMovieFile,
+      radarr.searchMovies,
+    ].map((fn) => fn.mock.invocationCallOrder[0]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(radarr.listReleases).toHaveBeenCalledWith({ ...CREDS, movieId: 7 });
+  });
+
+  it('leaves a movie untouched when no release fits', async () => {
+    const { radarr, prisma, warn, run } = setup({ rules: MOVIE_WINDOW });
+    radarr.listReleases.mockResolvedValue(NO_FIT);
+
+    expect(await run(MOVIE_ITEM)).toMatchObject({
+      replaced: 0,
+      failed: 0,
+      skipped: 1,
+      freedBytes: 0,
+    });
+    expectMovieUntouched(radarr);
+    expect(prisma.pruneRecord.create).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Heat'));
+  });
+
+  it('changes only the movies that have a fitting release', async () => {
+    const { radarr, run } = setup({ rules: MOVIE_WINDOW });
+    radarr.listMovies.mockResolvedValue([
+      { id: 7, movieFileId: 70 },
+      { id: 8, movieFileId: 80 },
+    ]);
+    radarr.listReleases.mockImplementation(({ movieId }: { movieId: number }) =>
+      Promise.resolve(movieId === 7 ? NO_FIT : [{ size: 8 * GIB }]),
+    );
+
+    expect(await run([MOVIE_ITEM, MOVIE_B])).toMatchObject({
+      replaced: 1,
+      skipped: 1,
+    });
+    expect(radarr.updateMoviesEditor).toHaveBeenCalledWith(
+      expect.objectContaining({ movieIds: [8] }),
+    );
+    expect(radarr.deleteMovieFile).toHaveBeenCalledTimes(1);
+    expect(radarr.deleteMovieFile).toHaveBeenCalledWith(
+      expect.objectContaining({ movieFileId: 80 }),
+    );
+    expect(radarr.searchMovies).toHaveBeenCalledWith(
+      expect.objectContaining({ movieIds: [8] }),
+    );
+  });
+
+  it('keeps files when the release lookup fails', async () => {
+    const { radarr, sonarr, run } = setup({
+      rules: { ...MOVIE_WINDOW, ...EPISODE_WINDOW },
+    });
+    radarr.listReleases.mockRejectedValue(new Error('timeout'));
+    sonarr.listReleases.mockRejectedValue(new Error('timeout'));
+
+    expect(await run([MOVIE_ITEM, EPISODE_ITEM])).toMatchObject({
+      replaced: 0,
+      failed: 0,
+      skipped: 2,
+    });
+    expectMovieUntouched(radarr);
+    expectSeriesUntouched(sonarr);
+  });
+
+  it('keeps files when the arr update fails and a minimum is set', async () => {
+    const { radarr, sonarr, run } = setup({
+      rules: { ...MOVIE_WINDOW, ...EPISODE_WINDOW },
+    });
+    radarr.updateMoviesEditor.mockRejectedValue(new Error('HTTP 500'));
+    sonarr.updateSeries.mockRejectedValue(new Error('HTTP 500'));
+
+    expect(await run([MOVIE_ITEM, EPISODE_ITEM])).toMatchObject({
+      replaced: 0,
+      failed: 0,
+      skipped: 2,
+    });
+    expect(radarr.deleteMovieFile).not.toHaveBeenCalled();
+    expect(radarr.searchMovies).not.toHaveBeenCalled();
+    expect(sonarr.deleteEpisodeFile).not.toHaveBeenCalled();
+    expect(sonarr.searchEpisodes).not.toHaveBeenCalled();
+  });
+
+  it('never looks up releases without a minimum', async () => {
+    const { radarr, sonarr, run } = setup();
+    radarr.updateMoviesEditor.mockRejectedValue(new Error('HTTP 500'));
+
+    expect(await run([MOVIE_ITEM, EPISODE_ITEM])).toMatchObject({
+      replaced: 2,
+      skipped: 0,
+    });
+    expect(radarr.listReleases).not.toHaveBeenCalled();
+    expect(sonarr.listReleases).not.toHaveBeenCalled();
+  });
+
+  it('checks in a dry run without changing anything', async () => {
+    const { radarr, sonarr, run } = setup({
+      rules: { ...MOVIE_WINDOW, ...EPISODE_WINDOW },
+    });
+    radarr.listReleases.mockResolvedValue(NO_FIT);
+
+    expect(await run([MOVIE_ITEM, EPISODE_ITEM], true)).toMatchObject({
+      replaced: 1,
+      skipped: 1,
+    });
+    expectMovieUntouched(radarr);
+    expectSeriesUntouched(sonarr);
+  });
+
+  it('leaves the series untouched when no episode has a fit', async () => {
+    const { sonarr, run } = setup({ rules: EPISODE_WINDOW });
+    sonarr.listReleases.mockResolvedValue(NO_FIT);
+
+    expect(await run(EPISODE_ITEM)).toMatchObject({ replaced: 0, skipped: 1 });
+    expectSeriesUntouched(sonarr);
+  });
+
+  it('needs a fit for every episode in a double-episode file', async () => {
+    const { sonarr, run } = setup({ rules: EPISODE_WINDOW });
+    sonarr.getEpisodesBySeries.mockResolvedValue([
+      { id: 300, episodeFileId: 30, seasonNumber: 1, monitored: true },
+      { id: 301, episodeFileId: 30, seasonNumber: 1, monitored: true },
+    ]);
+    sonarr.listReleases.mockImplementation(
+      ({ episodeId }: { episodeId: number }) =>
+        Promise.resolve(episodeId === 300 ? [{ size: 2 * GIB }] : NO_FIT),
+    );
+
+    expect(await run(EPISODE_ITEM)).toMatchObject({ replaced: 0, skipped: 1 });
+    expectSeriesUntouched(sonarr);
+  });
+
+  it('keeps a file that Sonarr links to no episode', async () => {
+    const { sonarr, run } = setup({ rules: EPISODE_WINDOW });
+    sonarr.getEpisodesBySeries.mockResolvedValue([]);
+
+    expect(await run(EPISODE_ITEM)).toMatchObject({ replaced: 0, skipped: 1 });
+    expectSeriesUntouched(sonarr);
+  });
+
+  it('monitors only the seasons of episodes that have a fit', async () => {
+    const { sonarr, run } = setup({ rules: EPISODE_WINDOW });
+    const second = {
+      ...EPISODE_ITEM,
+      title: 'Two',
+      path: '/tv/Lost/s02e01.mkv',
+    };
+    sonarr.listSeries.mockResolvedValue([
+      {
+        id: 3,
+        title: 'Lost',
+        path: '/tv/Lost',
+        rootFolderPath: '/tv',
+        tags: [],
+        seasons: [
+          { seasonNumber: 1, monitored: false },
+          { seasonNumber: 2, monitored: false },
+        ],
+      },
+    ]);
+    sonarr.getEpisodeFiles.mockResolvedValue([
+      { id: 30, path: EPISODE_ITEM.path },
+      { id: 31, path: second.path },
+    ]);
+    sonarr.getEpisodesBySeries.mockResolvedValue([
+      { id: 300, episodeFileId: 30, seasonNumber: 1, monitored: true },
+      { id: 301, episodeFileId: 31, seasonNumber: 2, monitored: true },
+    ]);
+    sonarr.listReleases.mockImplementation(
+      ({ episodeId }: { episodeId: number }) =>
+        Promise.resolve(episodeId === 301 ? [{ size: 2 * GIB }] : NO_FIT),
+    );
+
+    expect(await run([EPISODE_ITEM, second])).toMatchObject({
+      replaced: 1,
+      skipped: 1,
+    });
+    expect(sonarr.updateSeries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        series: expect.objectContaining({
+          seasons: [
+            { seasonNumber: 1, monitored: false },
+            { seasonNumber: 2, monitored: true },
+          ],
+        }) as unknown,
+      }),
+    );
+    expect(sonarr.deleteEpisodeFile).toHaveBeenCalledTimes(1);
+    expect(sonarr.deleteEpisodeFile).toHaveBeenCalledWith(
+      expect.objectContaining({ episodeFileId: 31 }),
+    );
   });
 });

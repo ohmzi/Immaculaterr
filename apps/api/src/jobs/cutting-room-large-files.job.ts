@@ -13,6 +13,10 @@ import {
   buildSizePreferenceFormat,
   type SizeCappedSpec,
 } from '../cutting-room/size-capped-profile';
+import {
+  hasFittingRelease,
+  type ArrRelease,
+} from '../cutting-room/release-fit';
 import { derivePathMap, translatePath } from './repair-monitored.job';
 import { truncateErrorMessage } from '../log.utils';
 import { metricRow, type JobReportV1 } from './job-report-v1';
@@ -223,7 +227,39 @@ export class CuttingRoomLargeFilesJob {
         continue;
       }
 
-      const movieIds = list.map((item) => item.movieId as number);
+      let replaceable = list;
+      if (rules.replacementMinMovieGb > 0) {
+        replaceable = [];
+        for (const item of list) {
+          setProgress(
+            `Checking releases for ${item.title}…`,
+            progressCount,
+            items.length,
+          );
+          const canReplace = await this.hasReplacement({
+            ctx,
+            title: item.title,
+            minGb: rules.replacementMinMovieGb,
+            maxGb: rules.replacementMaxMovieGb,
+            lookups: [
+              () =>
+                this.radarr.listReleases({
+                  ...creds,
+                  movieId: item.movieId as number,
+                }),
+            ],
+          });
+          if (canReplace) {
+            replaceable.push(item);
+          } else {
+            skipped += 1;
+            progressCount += 1;
+          }
+        }
+        if (replaceable.length === 0) continue;
+      }
+
+      const movieIds = replaceable.map((item) => item.movieId as number);
       if (!ctx.dryRun) {
         try {
           // Re-monitor + tag in one bulk call, then delete files and search.
@@ -238,11 +274,17 @@ export class CuttingRoomLargeFilesJob {
           await ctx.warn(
             `large-files: bulk monitor/tag failed for ${instanceId}: ${truncateErrorMessage(err)}`,
           );
+          if (rules.replacementMinMovieGb > 0) {
+            await this.warnFilesKept(ctx, replaceable);
+            skipped += replaceable.length;
+            progressCount += replaceable.length;
+            continue;
+          }
         }
       }
 
       const searchIds: number[] = [];
-      for (const item of list) {
+      for (const item of replaceable) {
         progressCount += 1;
         setProgress(
           `${ctx.dryRun ? 'Rehearsing' : 'Replacing'} ${item.title}…`,
@@ -364,7 +406,9 @@ export class CuttingRoomLargeFilesJob {
                     changed: null,
                     end: skipped,
                     unit: 'items',
-                    note: 'files kept',
+                    note: ctx.dryRun
+                      ? 'files would be kept (estimated)'
+                      : 'files kept',
                   }),
                 ]
               : []),
@@ -452,9 +496,42 @@ export class CuttingRoomLargeFilesJob {
 
   private async warnFilesKept(ctx: JobContext, items: LargeItemInput[]) {
     await ctx.warn(
-      'large-files: a minimum size is set but its quality profile is unavailable — files kept',
+      'large-files: a minimum size is set but its quality profile could not be applied — files kept',
       { titles: items.map((item) => item.title) },
     );
+  }
+
+  /**
+   * With a minimum size set, a file is only deleted when every lookup (one per
+   * movie or episode it holds) finds a release inside the window. A failed
+   * lookup counts as no replacement, so the file stays.
+   */
+  private async hasReplacement(params: {
+    ctx: JobContext;
+    title: string;
+    minGb: number;
+    maxGb: number;
+    lookups: Array<() => Promise<ArrRelease[]>>;
+  }): Promise<boolean> {
+    const { ctx, title, minGb, maxGb, lookups } = params;
+    let fits = lookups.length > 0;
+    try {
+      for (const lookup of lookups) {
+        fits = hasFittingRelease(await lookup(), minGb, maxGb);
+        if (!fits) break;
+      }
+    } catch (err) {
+      await ctx.warn(
+        `large-files: release check failed for ${title} — file kept: ${truncateErrorMessage(err)}`,
+      );
+      return false;
+    }
+    if (!fits) {
+      await ctx.warn(
+        `large-files: no release of ${title} between ${minGb} and ${maxGb} GB — file kept`,
+      );
+    }
+    return fits;
   }
 
   /**
@@ -577,6 +654,8 @@ export class CuttingRoomLargeFilesJob {
       };
     }
 
+    const arrCreds = creds;
+
     // Path translation: Plex namespace -> Sonarr namespace.
     const { settings, secrets } =
       await this.settingsService.getInternalSettings(ctx.userId);
@@ -692,7 +771,7 @@ export class CuttingRoomLargeFilesJob {
           seriesId: show.id,
         });
 
-        const affected: Array<{
+        let affected: Array<{
           item: LargeItemInput & { arrPath: string };
           fileId: number;
           episodeIds: number[];
@@ -725,6 +804,34 @@ export class CuttingRoomLargeFilesJob {
             ),
           });
         }
+        if (minGb > 0) {
+          const replaceable: typeof affected = [];
+          for (const entry of affected) {
+            const title = `${entry.item.showTitle ?? show.title} — ${entry.item.title}`;
+            setProgress(
+              `Checking releases for ${title}…`,
+              progressCount,
+              totalItems,
+            );
+            const canReplace = await this.hasReplacement({
+              ctx,
+              title,
+              minGb,
+              maxGb,
+              lookups: entry.episodeIds.map(
+                (episodeId) => () =>
+                  this.sonarr.listReleases({ ...arrCreds, episodeId }),
+              ),
+            });
+            if (canReplace) {
+              replaceable.push(entry);
+            } else {
+              skipped += 1;
+              progressCount += 1;
+            }
+          }
+          affected = replaceable;
+        }
         if (affected.length === 0) continue;
 
         // Re-monitor precisely: the show + ONLY the affected seasons — other
@@ -756,6 +863,15 @@ export class CuttingRoomLargeFilesJob {
             await ctx.warn(
               `large-files: monitor/tag series "${show.title}" failed: ${truncateErrorMessage(err)}`,
             );
+            if (minGb > 0) {
+              await this.warnFilesKept(
+                ctx,
+                affected.map((entry) => entry.item),
+              );
+              skipped += affected.length;
+              progressCount += affected.length;
+              continue;
+            }
           }
         }
 
@@ -836,7 +952,7 @@ export class CuttingRoomLargeFilesJob {
       await ctx.warn(
         `large-files: episode pass failed: ${truncateErrorMessage(err)}`,
       );
-      failed += episodeItems.length - replaced;
+      failed += episodeItems.length - replaced - skipped;
     }
 
     return { replaced, failed, skipped, freedBytes, detail };
