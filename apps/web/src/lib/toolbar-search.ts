@@ -25,7 +25,7 @@ type ToolbarSearchTargetSeed = Omit<ToolbarSearchTarget, 'normalizedTitle'>;
 const TASK_MANAGER_HIDDEN_JOB_IDS = new Set(['collectionResyncUpgrade']);
 
 export function normalizeToolbarSearchText(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  return value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
 function createToolbarSearchTarget(target: ToolbarSearchTargetSeed): ToolbarSearchTarget {

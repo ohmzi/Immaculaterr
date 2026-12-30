@@ -1108,6 +1108,12 @@ Then use the test buttons in **Vault** to confirm each integration from inside t
 - Run the TMDB test in Vault to verify connectivity and key validity.
 - If TMDB is missing or failing, recommendation jobs may be incomplete or fail based on your selected strategy.
 
+### Do non-Latin titles work?
+
+Yes. Titles and Plex user names in any script, including Arabic, Chinese, and Japanese, display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+
+The app interface itself is English only.
+
 ### Why didn't a job trigger even though I watched past the threshold?
 
 - Auto-Run is off for that job in Task Manager.

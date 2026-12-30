@@ -1,4 +1,6 @@
 import {
+  buildImmaculateCollectionName,
+  buildUserCollectionName,
   curatedCollectionOrderIndex,
   hasSameCuratedCollectionBase,
   resolveCuratedCollectionBaseName,
@@ -7,6 +9,22 @@ import {
 } from './plex-collections.utils';
 
 describe('plex-collections utils', () => {
+  it.each([
+    ['&#1605;&#1581;&#1605;&#1583;', 'محمد'],
+    ['John&#39;s TV', "John's TV"],
+    ['Alice', 'Alice'],
+  ])('names collections with the readable form of %s', (stored, readable) => {
+    expect(buildUserCollectionName('Change of Movie Taste', stored)).toBe(
+      `Change of Movie Taste (${readable})`,
+    );
+    expect(
+      buildImmaculateCollectionName(
+        'Inspired by your Immaculate Taste in Movies',
+        stored,
+      ),
+    ).toBe(`Inspired by your Immaculate Taste in Movies (${readable})`);
+  });
+
   it('resolves curated base names while ignoring user suffix', () => {
     expect(
       resolveCuratedCollectionBaseName({

@@ -153,3 +153,64 @@ describe('PlexServerService section languages logging', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('-> 500'));
   });
 });
+
+describe('PlexServerService entity decoding', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  const request = { baseUrl: 'http://plex.local:32400', token: 'plex-token' };
+
+  it('decodes collection titles and keeps the rating key a string', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          `<MediaContainer size="1" totalSize="1">
+            <Directory ratingKey="4501" type="collection" title="&#1608;&#1606;" />
+          </MediaContainer>`,
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const collections =
+      await new PlexServerService().listCollectionsForSectionKey({
+        ...request,
+        librarySectionKey: '1',
+      });
+
+    expect(collections).toEqual([{ ratingKey: '4501', title: 'ون' }]);
+  });
+
+  it('decodes titles and file paths in item metadata', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          `<MediaContainer size="1">
+            <Video ratingKey="7" type="movie" title="Tom &amp;amp; &#1608;" year="2019">
+              <Media id="1" videoResolution="1080">
+                <Part id="2" key="/library/parts/2/file.mkv" file="/media/&#1608; &amp; x.mkv" size="10" />
+              </Media>
+            </Video>
+          </MediaContainer>`,
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const details = await new PlexServerService().getMetadataDetails({
+      ...request,
+      ratingKey: '7',
+    });
+
+    expect(details?.title).toBe('Tom & و');
+    expect(details?.year).toBe(2019);
+    expect(details?.media[0]?.parts[0]?.file).toBe('/media/و & x.mkv');
+  });
+});

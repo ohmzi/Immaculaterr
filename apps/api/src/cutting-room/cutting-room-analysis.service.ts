@@ -17,6 +17,7 @@ import {
   normalizeCuttingRoomRules,
   scoreCuttingRoomItem,
 } from './cutting-room-scoring';
+import { toTitleMatchKey } from '../lib/title-normalize';
 
 const DAY_MS = 86_400_000;
 const CANDIDATE_INSERT_CHUNK = 500;
@@ -68,15 +69,13 @@ function meanOrNull(values: number[]): number | null {
   return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
-function normTitle(value: string | null | undefined): string {
-  return (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
-
 function titleYearKey(
   title: string | null | undefined,
   year: number | null | undefined,
 ): string {
-  return `${normTitle(title)}|${year ?? ''}`;
+  const key = toTitleMatchKey(title, '');
+  if (!key) return '';
+  return `${key}|${year ?? ''}`;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -241,7 +240,7 @@ export class CuttingRoomAnalysisService {
           arrByTvdb.set(tvdbId, info);
         }
         const key = titleYearKey(title ?? null, year ?? null);
-        if (key !== '|' && !arrByTitleYear.has(key)) {
+        if (key && !arrByTitleYear.has(key)) {
           arrByTitleYear.set(key, info);
         }
       };
@@ -495,7 +494,8 @@ export class CuttingRoomAnalysisService {
           kind,
         });
         for (const item of items) {
-          watchlistTitleYears.add(titleYearKey(item.title, item.year));
+          const key = titleYearKey(item.title, item.year);
+          if (key) watchlistTitleYears.add(key);
         }
       } catch (err) {
         await log.warn(
@@ -612,10 +612,13 @@ export class CuttingRoomAnalysisService {
         });
       }
 
+      const titleYearLookupKey = titleYearKey(item.title, item.year);
       const arr =
         (item.tmdbId ? arrByTmdb.get(item.tmdbId) : undefined) ??
         (item.tvdbId ? arrByTvdb.get(item.tvdbId) : undefined) ??
-        arrByTitleYear.get(titleYearKey(item.title, item.year));
+        (titleYearLookupKey
+          ? arrByTitleYear.get(titleYearLookupKey)
+          : undefined);
 
       const taut = tautulliByKey.get(item.ratingKey);
       const sizeBytes = Math.max(
@@ -681,9 +684,9 @@ export class CuttingRoomAnalysisService {
         showEnded: mediaType === 'show' && Boolean(arr?.ended),
         tagLabels: arr?.tagLabels ?? [],
         librarySectionKey: item.librarySectionKey,
-        onWatchlist: watchlistTitleYears.has(
-          titleYearKey(item.title, item.year),
-        ),
+        onWatchlist: titleYearLookupKey
+          ? watchlistTitleYears.has(titleYearLookupKey)
+          : false,
         onDeck: onDeckKeys.has(item.ratingKey),
         recentlyRequested:
           (item.tmdbId !== null && requestedTmdb.has(item.tmdbId)) ||

@@ -1,3 +1,5 @@
+import { decodePlexTextEntities } from '../lib/title-normalize';
+
 export function normalizeCollectionTitle(value: string): string {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
@@ -94,7 +96,7 @@ export function buildUserCollectionName(
   plexUserTitle?: string | null,
 ): string {
   const base = String(baseName ?? '').trim();
-  const title = String(plexUserTitle ?? '').trim();
+  const title = decodePlexTextEntities(String(plexUserTitle ?? '')).trim();
   if (!base) return title;
   if (!title) return base;
   // New format: "Collection Name (username)"

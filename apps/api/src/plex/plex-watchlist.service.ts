@@ -2,6 +2,10 @@ import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { sanitizeUrlForLogs } from '../log.utils';
+import {
+  decodePlexTextEntities,
+  toTitleMatchKey,
+} from '../lib/title-normalize';
 
 type PlexXml = {
   MediaContainer?: Record<string, unknown>;
@@ -29,6 +33,8 @@ const parser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
+  attributeValueProcessor: (_name: string, value: string) =>
+    decodePlexTextEntities(value),
 });
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
@@ -66,12 +72,7 @@ function normalizeBaseUrl(baseUrl: string) {
 }
 
 function normTitle(s: string): string {
-  // Match Python helper: "".join(ch.lower() for ch in s if ch.isalnum())
-  return (s ?? '')
-    .toLowerCase()
-    .split('')
-    .filter((ch) => /[a-z0-9]/.test(ch))
-    .join('');
+  return toTitleMatchKey(s, '');
 }
 
 function diceCoefficient(a: string, b: string): number {
@@ -190,6 +191,16 @@ export class PlexWatchlistService {
     const wl = await this.listWatchlist({ token, kind: 'movie' });
 
     const wantedNorm = normTitle(q);
+    if (!wantedNorm) {
+      return {
+        ok: true,
+        removed: 0,
+        attempted: 0,
+        matchedBy: 'none',
+        sample: [],
+        baseUrlTried: null,
+      };
+    }
     const candidatesNorm = wl.items.filter((it) => {
       if (normTitle(it.title) !== wantedNorm) return false;
       if (typeof year === 'number' && Number.isFinite(year)) {
@@ -263,6 +274,16 @@ export class PlexWatchlistService {
     const wl = await this.listWatchlist({ token, kind: 'show' });
 
     const wantedNorm = normTitle(q);
+    if (!wantedNorm) {
+      return {
+        ok: true,
+        removed: 0,
+        attempted: 0,
+        matchedBy: 'none',
+        sample: [],
+        baseUrlTried: null,
+      };
+    }
     const candidatesNorm = wl.items.filter(
       (it) => normTitle(it.title) === wantedNorm,
     );

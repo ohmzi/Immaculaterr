@@ -6,6 +6,7 @@ import {
   type TmdbRecommendationMetadata,
 } from '../tmdb/tmdb.service';
 import type { JobContext, JsonObject } from '../jobs/jobs.types';
+import { toTitleMatchKey } from '../lib/title-normalize';
 
 const RECS_MIN_COUNT = 5;
 const RECS_MAX_COUNT = 100;
@@ -2511,11 +2512,7 @@ function buildGoogleQueryTv(
 }
 
 function normalizeTitleKey(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  return toTitleMatchKey(title.replace(/['’]/g, ''), ' ');
 }
 
 function buildSeedProfile(params: {
@@ -2574,7 +2571,7 @@ function buildTokenBag(input: {
   const addText = (text: string, weight: number) => {
     for (const token of text
       .toLowerCase()
-      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ')
       .split(/\s+/)) {
       if (!token || token.length < 3) continue;
       if (/^\d+$/.test(token)) continue;

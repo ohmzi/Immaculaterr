@@ -172,3 +172,137 @@ describe('CleanupAfterAddingNewContentJob', () => {
     expect(sonarr.listSeries).not.toHaveBeenCalled();
   });
 });
+
+describe('CleanupAfterAddingNewContentJob title matching', () => {
+  const ARABIC_TITLE = 'وثائقي';
+  const OTHER_ARABIC_TITLE = 'رحلة';
+
+  function createMatchingJob(params: {
+    watchlistShow?: string;
+    radarrTitle?: string;
+    sonarrTitle?: string;
+  }) {
+    // Plex reads that a scenario does not set up answer empty.
+    const plexReads: Record<string, jest.Mock> = {
+      getSections: jest
+        .fn()
+        .mockResolvedValue([{ key: '2', title: 'TV', type: 'show' }]),
+      getTvdbShowMapForSectionKey: jest
+        .fn()
+        .mockResolvedValue(new Map([[5, 'show-1']])),
+      getEpisodesSet: jest.fn().mockResolvedValue(new Set(['1:1'])),
+    };
+    const plexServer = new Proxy(plexReads, {
+      get: (target, name: string) =>
+        (target[name] ??= jest.fn().mockResolvedValue([])),
+    });
+    const settings = {
+      getInternalSettings: jest.fn().mockResolvedValue({
+        settings: {
+          plex: { baseUrl: 'http://plex.local' },
+          radarr: { baseUrl: 'http://radarr.local', enabled: true },
+          sonarr: { baseUrl: 'http://sonarr.local', enabled: true },
+          jobs: {
+            mediaAddedCleanup: {
+              features: {
+                deleteDuplicates: false,
+                unmonitorInArr: true,
+                removeFromWatchlist: Boolean(params.watchlistShow),
+              },
+            },
+          },
+        },
+        secrets: {
+          plex: { token: 'token' },
+          radarr: { apiKey: 'key' },
+          sonarr: { apiKey: 'key' },
+        },
+      }),
+    };
+    const watchlist = {
+      listWatchlist: jest.fn(({ kind }: { kind: string }) =>
+        Promise.resolve({
+          ok: true,
+          baseUrl: '',
+          items:
+            kind === 'show' && params.watchlistShow
+              ? [{ ratingKey: 'w1', title: params.watchlistShow, year: null }]
+              : [],
+        }),
+      ),
+      removeFromWatchlistByRatingKey: jest.fn().mockResolvedValue(true),
+    };
+    const radarr = {
+      listMovies: jest
+        .fn()
+        .mockResolvedValue(
+          params.radarrTitle
+            ? [{ id: 1, title: params.radarrTitle, monitored: true }]
+            : [],
+        ),
+      setMovieMonitored: jest.fn().mockResolvedValue(true),
+    };
+    const sonarr = {
+      listSeries: jest.fn().mockResolvedValue(
+        params.sonarrTitle
+          ? [
+              {
+                id: 3,
+                title: params.sonarrTitle,
+                tvdbId: 5,
+                monitored: true,
+              },
+            ]
+          : [],
+      ),
+      getEpisodesBySeries: jest
+        .fn()
+        .mockResolvedValue([{ id: 9, seasonNumber: 1, episodeNumber: 1 }]),
+      updateSeries: jest.fn().mockResolvedValue(true),
+    };
+    const job = new CleanupAfterAddingNewContentJob(
+      settings as unknown as SettingsService,
+      plexServer as unknown as PlexServerService,
+      watchlist as unknown as PlexWatchlistService,
+      {} as PlexDuplicatesService,
+      radarr as unknown as RadarrService,
+      sonarr as unknown as SonarrService,
+    );
+    return { job, watchlist, radarr, sonarr };
+  }
+
+  it.each([
+    ['a different Arabic movie', ARABIC_TITLE, OTHER_ARABIC_TITLE, 0],
+    ['a movie when neither title has letters', '!!!', '???', 0],
+    ['the same Arabic movie', ARABIC_TITLE, ARABIC_TITLE, 1],
+  ])('unmonitoring %s', async (_name, added, inRadarr, expectedCalls) => {
+    const { job, radarr } = createMatchingJob({ radarrTitle: inRadarr });
+
+    await job.run(createContext({ mediaType: 'movie', title: added }));
+
+    expect(radarr.listMovies).toHaveBeenCalled();
+    expect(radarr.setMovieMonitored).toHaveBeenCalledTimes(expectedCalls);
+  });
+
+  it.each([
+    ['a different Arabic series', ARABIC_TITLE, OTHER_ARABIC_TITLE, 0],
+    ['a series when neither title has letters', '!!!', '???', 0],
+    ['the same Arabic series', ARABIC_TITLE, ARABIC_TITLE, 1],
+  ])(
+    'reconciling the watchlist with %s',
+    async (_name, onWatchlist, inSonarr, expectedCalls) => {
+      const { job, watchlist, sonarr } = createMatchingJob({
+        watchlistShow: onWatchlist,
+        sonarrTitle: inSonarr,
+      });
+
+      await job.run(createContext({}));
+
+      expect(sonarr.listSeries).toHaveBeenCalled();
+      expect(sonarr.updateSeries).toHaveBeenCalledTimes(expectedCalls);
+      expect(watchlist.removeFromWatchlistByRatingKey).toHaveBeenCalledTimes(
+        expectedCalls,
+      );
+    },
+  );
+});

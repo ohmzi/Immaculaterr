@@ -2791,6 +2791,19 @@ export const FaqPage = () => {
           ),
         },
         {
+          id: 'troubleshooting-non-latin-titles',
+          question: 'Do non-Latin titles work?',
+          answer: (
+            <>
+              <p>
+                Yes. Titles and Plex user names in any script, including Arabic, Chinese, and Japanese,
+                display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+              </p>
+              <p>The app interface itself is English only.</p>
+            </>
+          ),
+        },
+        {
           id: 'automation-did-not-trigger',
           question: "Why didn't a job trigger even though I watched past the threshold?",
           answer: (
