@@ -11,6 +11,7 @@ import {
   buildSizeCappedProfile,
   buildSizeCappedSpec,
   buildSizePreferenceFormat,
+  type SizeCappedSpec,
 } from '../cutting-room/size-capped-profile';
 import { derivePathMap, translatePath } from './repair-monitored.job';
 import { truncateErrorMessage } from '../log.utils';
@@ -104,8 +105,14 @@ export class CuttingRoomLargeFilesJob {
 
     const rules = await this.rules.getRules(ctx.userId);
     const tagLabel = rules.sizeReductionTagLabel;
+    const movieSpec = buildSizeCappedSpec(
+      'movie',
+      rules.replacementMinMovieGb,
+      rules.replacementMaxMovieGb,
+    );
     let replaced = 0;
     let failed = 0;
+    let skipped = 0;
     let freedBytes = 0;
     const detail: Array<{ title: string; bytes: number }> = [];
     const profileNotes = new Map<string, string>();
@@ -172,6 +179,7 @@ export class CuttingRoomLargeFilesJob {
           app: 'radarr',
           creds,
           dryRun: ctx.dryRun,
+          spec: movieSpec,
         });
         profileNotes.set(
           'movies',
@@ -184,6 +192,12 @@ export class CuttingRoomLargeFilesJob {
         await ctx.warn(
           `large-files: size-capped profile for ${instanceId} failed: ${truncateErrorMessage(err)}`,
         );
+      }
+      if (!movieProfile && rules.replacementMinMovieGb > 0) {
+        await this.warnFilesKept(ctx, list);
+        skipped += list.length;
+        progressCount += list.length;
+        continue;
       }
 
       // Without fresh file ids nothing can be deleted safely — treat the
@@ -300,6 +314,8 @@ export class CuttingRoomLargeFilesJob {
         ctx,
         episodeItems,
         tagLabel,
+        minGb: rules.replacementMinEpisodeGb,
+        maxGb: rules.replacementMaxEpisodeGb,
         profileNotes,
         setProgress,
         progressOffset: progressCount,
@@ -307,6 +323,7 @@ export class CuttingRoomLargeFilesJob {
       });
       replaced += result.replaced;
       failed += result.failed;
+      skipped += result.skipped;
       freedBytes += result.freedBytes;
       detail.push(...result.detail);
     }
@@ -339,6 +356,18 @@ export class CuttingRoomLargeFilesJob {
               end: failed,
               unit: 'items',
             }),
+            ...(skipped > 0
+              ? [
+                  metricRow({
+                    label: 'Skipped',
+                    start: null,
+                    changed: null,
+                    end: skipped,
+                    unit: 'items',
+                    note: 'files kept',
+                  }),
+                ]
+              : []),
             ...Array.from(profileNotes.entries()).map(([scope, note]) =>
               metricRow({
                 label:
@@ -367,6 +396,9 @@ export class CuttingRoomLargeFilesJob {
           facts: [
             { label: verb, value: `${replaced} file(s)` },
             { label: 'Failed', value: `${failed} item(s)` },
+            ...(skipped > 0
+              ? [{ label: 'Skipped', value: `${skipped} item(s)` }]
+              : []),
             { label: 'Freed', value: formatGb(freedBytes) },
           ],
           ...(failed > 0 && replaced === 0
@@ -388,24 +420,41 @@ export class CuttingRoomLargeFilesJob {
           facts: [{ label: 'Size', value: formatGb(row.bytes) }],
         })),
       ],
-      issues:
-        failed > 0
+      issues: [
+        ...(failed > 0
           ? [
               {
-                level: 'warn',
+                level: 'warn' as const,
                 message: `${failed} item(s) failed — files kept; see logs.`,
               },
             ]
-          : [],
+          : []),
+        ...(skipped > 0
+          ? [
+              {
+                level: 'warn' as const,
+                message: `${skipped} item(s) skipped — files kept; see logs.`,
+              },
+            ]
+          : []),
+      ],
       raw: {
         requested: items.length,
         replaced,
         failed,
+        skipped,
         freedBytes,
         profiles: Object.fromEntries(profileNotes),
       },
     };
     return { summary: report as unknown as JsonObject };
+  }
+
+  private async warnFilesKept(ctx: JobContext, items: LargeItemInput[]) {
+    await ctx.warn(
+      'large-files: a minimum size is set but its quality profile is unavailable — files kept',
+      { titles: items.map((item) => item.title) },
+    );
   }
 
   /**
@@ -418,12 +467,10 @@ export class CuttingRoomLargeFilesJob {
     app: 'radarr' | 'sonarr';
     creds: { baseUrl: string; apiKey: string };
     dryRun: boolean;
+    spec: SizeCappedSpec;
   }): Promise<{ id: number | null; name: string; created: boolean }> {
     const svc = params.app === 'radarr' ? this.radarr : this.sonarr;
-    const spec =
-      params.app === 'radarr'
-        ? buildSizeCappedSpec('movie', 0, 10)
-        : buildSizeCappedSpec('episode', 0, 3);
+    const { spec } = params;
 
     const profiles = await svc.listQualityProfiles(params.creds);
     const existing = profiles.find((p) => p.name === spec.profileName);
@@ -479,6 +526,8 @@ export class CuttingRoomLargeFilesJob {
     ctx: JobContext;
     episodeItems: LargeItemInput[];
     tagLabel: string;
+    minGb: number;
+    maxGb: number;
     profileNotes: Map<string, string>;
     setProgress: (message: string, current: number, total: number) => void;
     progressOffset: number;
@@ -488,12 +537,15 @@ export class CuttingRoomLargeFilesJob {
       ctx,
       episodeItems,
       tagLabel,
+      minGb,
+      maxGb,
       profileNotes,
       setProgress,
       totalItems,
     } = params;
     let replaced = 0;
     let failed = 0;
+    let skipped = 0;
     let freedBytes = 0;
     const detail: Array<{ title: string; bytes: number }> = [];
     let progressCount = params.progressOffset;
@@ -516,7 +568,13 @@ export class CuttingRoomLargeFilesJob {
       await ctx.warn(
         'large-files: Sonarr is not configured — episodes skipped',
       );
-      return { replaced, failed: episodeItems.length, freedBytes, detail };
+      return {
+        replaced,
+        failed: episodeItems.length,
+        skipped,
+        freedBytes,
+        detail,
+      };
     }
 
     // Path translation: Plex namespace -> Sonarr namespace.
@@ -575,6 +633,7 @@ export class CuttingRoomLargeFilesJob {
           app: 'sonarr',
           creds,
           dryRun: ctx.dryRun,
+          spec: buildSizeCappedSpec('episode', minGb, maxGb),
         });
         profileNotes.set(
           'episodes',
@@ -587,6 +646,11 @@ export class CuttingRoomLargeFilesJob {
         await ctx.warn(
           `large-files: size-capped Sonarr profile failed: ${truncateErrorMessage(err)}`,
         );
+      }
+      if (!episodeProfile && minGb > 0) {
+        await this.warnFilesKept(ctx, episodeItems);
+        skipped = episodeItems.length;
+        return { replaced, failed, skipped, freedBytes, detail };
       }
 
       // Group items by their owning series via path prefix.
@@ -775,6 +839,6 @@ export class CuttingRoomLargeFilesJob {
       failed += episodeItems.length - replaced;
     }
 
-    return { replaced, failed, freedBytes, detail };
+    return { replaced, failed, skipped, freedBytes, detail };
   }
 }
