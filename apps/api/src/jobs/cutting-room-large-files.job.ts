@@ -7,10 +7,9 @@ import { RadarrService } from '../radarr/radarr.service';
 import { SonarrService, type SonarrSeries } from '../sonarr/sonarr.service';
 import { CuttingRoomRulesService } from '../cutting-room/cutting-room-rules.service';
 import {
-  SIZE_CAPPED_EPISODE_PROFILE,
-  SIZE_CAPPED_MOVIE_PROFILE,
   buildSizeBlockFormat,
   buildSizeCappedProfile,
+  buildSizeCappedSpec,
   buildSizePreferenceFormat,
 } from '../cutting-room/size-capped-profile';
 import { derivePathMap, translatePath } from './repair-monitored.job';
@@ -423,8 +422,8 @@ export class CuttingRoomLargeFilesJob {
     const svc = params.app === 'radarr' ? this.radarr : this.sonarr;
     const spec =
       params.app === 'radarr'
-        ? SIZE_CAPPED_MOVIE_PROFILE
-        : SIZE_CAPPED_EPISODE_PROFILE;
+        ? buildSizeCappedSpec('movie', 0, 10)
+        : buildSizeCappedSpec('episode', 0, 3);
 
     const profiles = await svc.listQualityProfiles(params.creds);
     const existing = profiles.find((p) => p.name === spec.profileName);
@@ -437,14 +436,16 @@ export class CuttingRoomLargeFilesJob {
 
     const formats = await svc.listCustomFormats(params.creds);
     const scores = new Map<number, number>();
-    let block = formats.find((f) => f.name === spec.blockFormatName) ?? null;
-    if (!block) {
-      block = await svc.createCustomFormat({
-        ...params.creds,
-        format: buildSizeBlockFormat(spec.blockFormatName, spec.capGb),
-      });
+    for (const { name, minGb, maxGb } of spec.blockFormats) {
+      let block = formats.find((f) => f.name === name) ?? null;
+      if (!block) {
+        block = await svc.createCustomFormat({
+          ...params.creds,
+          format: buildSizeBlockFormat(name, minGb, maxGb),
+        });
+      }
+      scores.set(block.id, -10000);
     }
-    scores.set(block.id, -10000);
     if (spec.idealFormatName) {
       let ideal = formats.find((f) => f.name === spec.idealFormatName) ?? null;
       if (!ideal) {

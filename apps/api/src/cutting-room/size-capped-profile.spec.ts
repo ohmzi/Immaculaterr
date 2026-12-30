@@ -1,8 +1,7 @@
 import {
-  SIZE_CAPPED_EPISODE_PROFILE,
-  SIZE_CAPPED_MOVIE_PROFILE,
   buildSizeBlockFormat,
   buildSizeCappedProfile,
+  buildSizeCappedSpec,
   buildSizePreferenceFormat,
 } from './size-capped-profile';
 
@@ -34,11 +33,72 @@ describe('size-capped-profile', () => {
     ]);
   });
 
-  it('profile constants match the requested caps', () => {
-    expect(SIZE_CAPPED_MOVIE_PROFILE.capGb).toBe(10);
-    expect(SIZE_CAPPED_EPISODE_PROFILE.capGb).toBe(3);
-    expect(SIZE_CAPPED_EPISODE_PROFILE.idealMinGb).toBe(1);
-    expect(SIZE_CAPPED_EPISODE_PROFILE.idealMaxGb).toBe(2);
+  it('builds a block format for releases below a minimum', () => {
+    const format = buildSizeBlockFormat('Block <5GB', 0, 5) as {
+      specifications: Array<{
+        name: string;
+        fields: Array<{ name: string; value: number }>;
+      }>;
+    };
+    expect(format.specifications[0].name).toBe('Between 0 and 5 GB');
+    expect(format.specifications[0].fields).toEqual([
+      { name: 'min', value: 0 },
+      { name: 'max', value: 5 },
+    ]);
+  });
+
+  describe('buildSizeCappedSpec', () => {
+    it("keeps today's movie profile for the default window", () => {
+      expect(buildSizeCappedSpec('movie', 0, 10)).toEqual({
+        profileName: 'Immaculaterr 10GB Movie Cap',
+        blockFormats: [
+          { name: 'Immaculaterr: Block >10GB Movie', minGb: 10, maxGb: 10000 },
+        ],
+        idealFormatName: null,
+        idealMinGb: 0,
+        idealMaxGb: 0,
+      });
+    });
+
+    it("keeps today's episode profile for the default window", () => {
+      expect(buildSizeCappedSpec('episode', 0, 3)).toEqual({
+        profileName: 'Immaculaterr 3GB Episode Cap',
+        blockFormats: [
+          { name: 'Immaculaterr: Block >3GB Episode', minGb: 3, maxGb: 10000 },
+        ],
+        idealFormatName: 'Immaculaterr: 1-2GB Episode Sweet Spot',
+        idealMinGb: 1,
+        idealMaxGb: 2,
+      });
+    });
+
+    it('blocks both sides of a movie window', () => {
+      expect(buildSizeCappedSpec('movie', 5, 15)).toMatchObject({
+        profileName: 'Immaculaterr 5-15GB Movie Cap',
+        blockFormats: [
+          { name: 'Immaculaterr: Block >15GB Movie', minGb: 15, maxGb: 10000 },
+          { name: 'Immaculaterr: Block <5GB Movie', minGb: 0, maxGb: 5 },
+        ],
+      });
+    });
+
+    it('drops the episode sweet spot when a minimum is set', () => {
+      expect(buildSizeCappedSpec('episode', 1, 4)).toMatchObject({
+        profileName: 'Immaculaterr 1-4GB Episode Cap',
+        blockFormats: [
+          { name: 'Immaculaterr: Block >4GB Episode', minGb: 4, maxGb: 10000 },
+          { name: 'Immaculaterr: Block <1GB Episode', minGb: 0, maxGb: 1 },
+        ],
+        idealFormatName: null,
+      });
+    });
+
+    it('drops the episode sweet spot when it would exceed the maximum', () => {
+      expect(buildSizeCappedSpec('episode', 0, 1.5)).toMatchObject({
+        profileName: 'Immaculaterr 1.5GB Episode Cap',
+        idealFormatName: null,
+      });
+    });
   });
 
   describe('buildSizeCappedProfile', () => {

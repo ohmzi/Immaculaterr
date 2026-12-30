@@ -9,45 +9,85 @@
  * and reused (matched by name) forever after.
  */
 
-export const SIZE_CAPPED_MOVIE_PROFILE = {
-  profileName: 'Immaculaterr 10GB Movie Cap',
-  blockFormatName: 'Immaculaterr: Block >10GB Movie',
-  capGb: 10,
-  idealFormatName: null as string | null,
-  idealMinGb: 0,
-  idealMaxGb: 0,
+const NO_UPPER_LIMIT_GB = 10000;
+const EPISODE_SWEET_SPOT = {
+  name: 'Immaculaterr: 1-2GB Episode Sweet Spot',
+  minGb: 1,
+  maxGb: 2,
 };
 
-export const SIZE_CAPPED_EPISODE_PROFILE = {
-  profileName: 'Immaculaterr 3GB Episode Cap',
-  blockFormatName: 'Immaculaterr: Block >3GB Episode',
-  capGb: 3,
-  idealFormatName: 'Immaculaterr: 1-2GB Episode Sweet Spot' as string | null,
-  idealMinGb: 1,
-  idealMaxGb: 2,
+export type SizeCappedSpec = {
+  profileName: string;
+  blockFormats: Array<{ name: string; minGb: number; maxGb: number }>;
+  idealFormatName: string | null;
+  idealMinGb: number;
+  idealMaxGb: number;
 };
+
+/**
+ * Names and size limits of the profile for a replacement window. Names carry
+ * the limits because profiles are matched by name: a changed window gets a new
+ * profile and leaves the old one untouched.
+ */
+export function buildSizeCappedSpec(
+  kind: 'movie' | 'episode',
+  minGb: number,
+  maxGb: number,
+): SizeCappedSpec {
+  const label = kind === 'movie' ? 'Movie' : 'Episode';
+  const window = minGb > 0 ? `${minGb}-${maxGb}GB` : `${maxGb}GB`;
+  const blockFormats = [
+    {
+      name: `Immaculaterr: Block >${maxGb}GB ${label}`,
+      minGb: maxGb,
+      maxGb: NO_UPPER_LIMIT_GB,
+    },
+  ];
+  if (minGb > 0) {
+    blockFormats.push({
+      name: `Immaculaterr: Block <${minGb}GB ${label}`,
+      minGb: 0,
+      maxGb: minGb,
+    });
+  }
+  const ideal =
+    kind === 'episode' && minGb === 0 && maxGb >= EPISODE_SWEET_SPOT.maxGb
+      ? EPISODE_SWEET_SPOT
+      : null;
+  return {
+    profileName: `Immaculaterr ${window} ${label} Cap`,
+    blockFormats,
+    idealFormatName: ideal?.name ?? null,
+    idealMinGb: ideal?.minGb ?? 0,
+    idealMaxGb: ideal?.maxGb ?? 0,
+  };
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Custom format matching anything LARGER than `minGb` (scored -10000). */
+/** Custom format matching sizes outside the allowed window (scored -10000). */
 export function buildSizeBlockFormat(
   name: string,
   minGb: number,
+  maxGb = NO_UPPER_LIMIT_GB,
 ): Record<string, unknown> {
   return {
     name,
     includeCustomFormatWhenRenaming: false,
     specifications: [
       {
-        name: `Larger than ${minGb} GB`,
+        name:
+          maxGb === NO_UPPER_LIMIT_GB
+            ? `Larger than ${minGb} GB`
+            : `Between ${minGb} and ${maxGb} GB`,
         implementation: 'SizeSpecification',
         negate: false,
         required: true,
         fields: [
           { name: 'min', value: minGb },
-          { name: 'max', value: 10000 },
+          { name: 'max', value: maxGb },
         ],
       },
     ],
