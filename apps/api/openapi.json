@@ -3074,7 +3074,7 @@
           },
           "version": {
             "type": "string",
-            "example": "1.7.11-beta-3"
+            "example": "1.7.11"
           },
           "buildSha": {
             "type": "object",
@@ -3260,11 +3260,11 @@
         "properties": {
           "currentVersion": {
             "type": "string",
-            "example": "1.7.11-beta-3"
+            "example": "1.7.11"
           },
           "latestVersion": {
             "type": "object",
-            "example": "1.7.11-beta-3",
+            "example": "1.7.11",
             "nullable": true
           },
           "updateAvailable": {
@@ -3282,7 +3282,7 @@
           },
           "latestUrl": {
             "type": "object",
-            "example": "https://github.com/ohmz/Immaculaterr/releases/tag/v1.7.11-beta-3",
+            "example": "https://github.com/ohmz/Immaculaterr/releases/tag/v1.7.11",
             "nullable": true
           },
           "checkedAt": {

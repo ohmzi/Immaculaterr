@@ -37,7 +37,7 @@ export function splitVersionHistoryLabel(
 
 export const VERSION_HISTORY_ENTRIES: VersionHistoryEntry[] = [
   {
-    version: '1.7.11-beta-3',
+    version: '1.7.11',
     popupHighlights: [
       'Titles fixed: Arabic and other non-Latin titles are readable and match correctly, and titles made only of digits, like "1917", keep their name.',
       "Friends Home: keep shared users' rows off Friends Home, or stop pinning rows for chosen users.",
@@ -45,6 +45,7 @@ export const VERSION_HISTORY_ENTRIES: VersionHistoryEntry[] = [
       'Large Files: set your own minimum and maximum replacement size for movies and episodes.',
       'Keenable Search: a new optional web search provider. Google discontinues its search API on 1 January 2027.',
       'Safer cleanup: duplicate cleanup no longer deletes files that Radarr or Sonarr is still moving.',
+      'Settings and local HTTPS: saving one field no longer blanks the others, and HTTPS is no longer forced onto your other local apps.',
     ],
     sections: [
       {
@@ -92,23 +93,6 @@ export const VERSION_HISTORY_ENTRIES: VersionHistoryEntry[] = [
         ],
       },
       {
-        title: 'Security',
-        bullets: [
-          'Updated dependencies to clear known high and critical advisories in the production build.',
-        ],
-      },
-    ],
-  },
-  {
-    version: '1.7.11-beta-2',
-    popupHighlights: [
-      'Partial updates fixed: saving one field on a profile or a Radarr/Sonarr instance no longer fails or blanks the fields you did not send.',
-      'Local HTTPS: Immaculaterr no longer pins HSTS on localhost, IP addresses or LAN names, so your other local apps are not forced onto HTTPS.',
-      'Security: undici and multer were bumped to clear known advisories.',
-      'Docs: the README was reorganized for easier scanning.',
-    ],
-    sections: [
-      {
         title: 'Partial updates fixed',
         bullets: [
           'Saving one field no longer wipes the others. The profile editor and the Radarr/Sonarr instance editor checked whether you had sent a field in a way that was always true, so a request changing one setting was treated as if you had sent every setting.',
@@ -128,13 +112,7 @@ export const VERSION_HISTORY_ENTRIES: VersionHistoryEntry[] = [
       {
         title: 'Security',
         bullets: [
-          'Bumped undici to 6.29.0 and pinned multer 2.4.0 and proxy-addr 2.0.8 to clear known advisories.',
-        ],
-      },
-      {
-        title: 'Documentation',
-        bullets: [
-          'The README was reorganized for easier scanning: a table of contents, a one-command quick start, a tech stack overview, an integrations table showing what is required versus optional, and a project structure tree.',
+          'Updated dependencies to clear known high and critical advisories.',
         ],
       },
     ],

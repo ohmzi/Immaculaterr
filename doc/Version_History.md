@@ -2,9 +2,9 @@
 
 This file tracks notable changes by version.
 
-## 1.7.11-beta-3
+## 1.7.11
 
-- What's new since 1.7.11-beta-2:
+- What's new since 1.7.10:
 - Friends Home: in Command Center you can now keep shared users' rows off Friends Home, or stop pinning rows for chosen users. Plex shows one Friends Home to all friends, so by default every friend sees everyone's rows. The change applies to existing rows without recreating collections. Unpinned collections stay in the library. The default is unchanged.
 - Added Collection Library View in Command Center: choose whether Immaculaterr's collections, the titles inside them, or both appear in your Plex libraries. The default keeps the Plex library setting. The choice applies to everyone using the library, updates existing collections without recreating them, and leaves your own collections alone.
 - Fixed Arabic and other non-Latin titles displaying as garbled entity codes (like `&#1608;&#1606;`) instead of readable text. Titles are now decoded at the Plex parser and matched using Unicode-aware logic, so films and shows in Arabic, Chinese, Japanese, and other scripts display correctly and match the right items in Radarr, Sonarr, and recommendation jobs. Titles made only of punctuation or emoji no longer match anything by title. Plex user names saved as entity codes by older versions are repaired the next time that user is processed, and their existing collections are found again instead of being duplicated.
@@ -14,7 +14,9 @@ This file tracks notable changes by version.
 - Keenable Search: recommendations can now use Keenable to look for extra titles on the web. Add an API key in Vault or in the setup wizard. If both Keenable and Google are on, Keenable is used, and run reports name the one that ran. It is off until you turn it on. Keenable logs your search queries, the results, your IP address and user agent, and its terms set no fixed retention period.
 - Google Search: Vault and the setup wizard now say that Google discontinues this API on 1 January 2027. Existing Google setups keep working until then. Choosing Google in the setup wizard now also turns it on; before, the key was saved but recommendations did not use it.
 - Netflix and Plex history import: fixed the Google Search Engine ID being read from the wrong setting, which left web search out of import recommendations.
-- Security: updated dependencies to clear known high and critical advisories in the production build.
+- Saving one field on an Immaculate Taste profile or a Radarr/Sonarr instance no longer fails or blanks the fields you did not change.
+- Local HTTPS: Immaculaterr no longer forces HTTPS (HSTS) onto `localhost`, IP addresses or LAN host names, so your other local apps keep working over HTTP. Public domain names keep HSTS.
+- Security: updated dependencies to clear known high and critical advisories.
 
 ## 1.7.11-beta-2
 
