@@ -2,6 +2,7 @@ import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { fetchWithTransientRetry } from '../http.utils';
 import { truncateErrorMessage, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
+import type { ArrRelease } from '../cutting-room/release-fit';
 
 type RadarrSystemStatus = Record<string, unknown>;
 export type RadarrMovie = Record<string, unknown> & {
@@ -60,6 +61,8 @@ export type RadarrTag = {
   id: number;
   label: string;
 };
+
+const RELEASE_SEARCH_TIMEOUT_MS = 90_000;
 
 @Injectable()
 export class RadarrService {
@@ -848,6 +851,22 @@ export class RadarrService {
     body?: unknown;
   }): Promise<T> {
     return await this.apiJsonRequest<T>({ ...params, label: params.path });
+  }
+
+  /** Searches the indexers for one item. Lists releases, never grabs one. */
+  async listReleases(params: {
+    baseUrl: string;
+    apiKey: string;
+    movieId: number;
+  }): Promise<ArrRelease[]> {
+    const data = await this.apiJsonRequest<unknown>({
+      baseUrl: params.baseUrl,
+      apiKey: params.apiKey,
+      path: `api/v3/release?movieId=${params.movieId}`,
+      label: 'release search',
+      timeoutMs: RELEASE_SEARCH_TIMEOUT_MS,
+    });
+    return Array.isArray(data) ? (data as ArrRelease[]) : [];
   }
 
   async listCustomFormats(params: {
