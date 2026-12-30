@@ -1,11 +1,8 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { XMLParser } from 'fast-xml-parser';
 import { sanitizeUrlForLogs } from '../log.utils';
-import {
-  decodePlexTextEntities,
-  toTitleMatchKey,
-} from '../lib/title-normalize';
+import { toTitleMatchKey } from '../lib/title-normalize';
+import { plexXmlParser } from './plex-xml.utils';
 
 type PlexXml = {
   MediaContainer?: Record<string, unknown>;
@@ -26,16 +23,6 @@ export type PlexWatchlistEntry = {
   year: number | null;
   type: string | null;
 };
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '',
-  parseAttributeValue: true,
-  allowBooleanAttributes: true,
-  processEntities: false,
-  attributeValueProcessor: (_name: string, value: string) =>
-    decodePlexTextEntities(value),
-});
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
   if (!value) return [];
@@ -479,7 +466,7 @@ export class PlexWatchlistService {
       this.logger.log(
         `Plex watchlist HTTP GET ${safeUrl} -> ${res.status} (${ms}ms)`,
       );
-      return parser.parse(text) as unknown;
+      return plexXmlParser.parse(text) as unknown;
     } catch (err) {
       if (err instanceof BadGatewayException) throw err;
       const ms = Date.now() - startedAt;
