@@ -53,6 +53,7 @@
     "shell-quote": "1.11.0",
     "source-map-js": "1.2.2",
     "deepmerge-ts": "^8.0.2",
+    "effect": "3.22.1",
     "@nestjs/swagger": {
       "js-yaml": "4.3.2"
     }
