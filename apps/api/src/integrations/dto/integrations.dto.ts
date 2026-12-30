@@ -1,4 +1,11 @@
-import { Allow, IsArray, IsBoolean, IsIn, IsOptional } from 'class-validator';
+import {
+  Allow,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import {
   COLLECTION_VIEW_MODES,
   type CollectionViewMode,
@@ -24,6 +31,15 @@ export class UpdatePlexCollectionSettingsDto {
   @IsOptional()
   @IsIn(COLLECTION_VIEW_MODES)
   libraryViewMode?: CollectionViewMode;
+
+  @IsOptional()
+  @IsBoolean()
+  sharedHomeRows?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  excludedPlexUserIds?: string[];
 }
 
 export class TestSavedIntegrationDto {

@@ -1,3 +1,4 @@
+import type { PinVisibilityProfile } from './plex-collections.utils';
 import { sanitizePlexUserIds } from './plex-user-selection.utils';
 
 export type PinFlags = {
@@ -34,6 +35,20 @@ export function readPinPolicy(settings: Record<string, unknown>): PinPolicy {
 
 export function isDefaultPinPolicy(policy: PinPolicy): boolean {
   return policy.sharedHomeRows && policy.excludedPlexUserIds.length === 0;
+}
+
+/** Where a collection is pinned before the pin policy is applied. */
+export function defaultPinFlags(
+  profile: PinVisibilityProfile,
+  pinTarget: 'admin' | 'friends',
+): PinFlags {
+  const onSharedHome =
+    pinTarget === 'friends' || profile === 'shared_home_only';
+  return {
+    promotedToRecommended: profile === 'default' ? 1 : 0,
+    promotedToOwnHome: onSharedHome ? 0 : 1,
+    promotedToSharedHome: onSharedHome ? 1 : 0,
+  };
 }
 
 export function applyPinPolicy(params: {

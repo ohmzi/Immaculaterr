@@ -1,5 +1,6 @@
 import {
   applyPinPolicy,
+  defaultPinFlags,
   isDefaultPinPolicy,
   readPinPolicy,
   type PinPolicy,
@@ -125,5 +126,21 @@ describe('applyPinPolicy', () => {
         pinTarget: 'friends',
       }),
     ).toEqual(FRIEND_FLAGS);
+  });
+});
+
+describe('defaultPinFlags', () => {
+  const OWN_HOME = { ...HIDDEN_FLAGS, promotedToOwnHome: 1 };
+  const SHARED_HOME = { ...HIDDEN_FLAGS, promotedToSharedHome: 1 };
+
+  it.each([
+    ['default', 'admin', ADMIN_FLAGS],
+    ['default', 'friends', FRIEND_FLAGS],
+    ['home_only', 'admin', OWN_HOME],
+    ['home_only', 'friends', SHARED_HOME],
+    ['shared_home_only', 'admin', SHARED_HOME],
+    ['shared_home_only', 'friends', SHARED_HOME],
+  ] as const)('pins %s rows for %s', (profile, pinTarget, flags) => {
+    expect(defaultPinFlags(profile, pinTarget)).toEqual(flags);
   });
 });

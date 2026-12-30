@@ -23,6 +23,7 @@ import {
 import {
   DEFAULT_PIN_POLICY,
   applyPinPolicy,
+  defaultPinFlags,
   isDefaultPinPolicy,
   type PinPolicy,
 } from './plex-pinning.utils';
@@ -1075,41 +1076,7 @@ export class PlexCuratedCollectionsService {
           ? primaryPinVisibilityProfile
           : 'default');
 
-      if (visibilityProfile === 'home_only') {
-        return pinTarget === 'friends'
-          ? {
-              promotedToRecommended: 0,
-              promotedToOwnHome: 0,
-              promotedToSharedHome: 1,
-            }
-          : {
-              promotedToRecommended: 0,
-              promotedToOwnHome: 1,
-              promotedToSharedHome: 0,
-            };
-      }
-
-      if (visibilityProfile === 'shared_home_only') {
-        return {
-          promotedToRecommended: 0,
-          promotedToOwnHome: 0,
-          promotedToSharedHome: 1,
-        };
-      }
-
-      return pinTarget === 'friends'
-        ? {
-            // Non-admin users: pin to Friends' Home + Library Recommended.
-            promotedToRecommended: 1,
-            promotedToOwnHome: 0,
-            promotedToSharedHome: 1,
-          }
-        : {
-            // Admin users: pin to Home + Library Recommended.
-            promotedToRecommended: 1,
-            promotedToOwnHome: 1,
-            promotedToSharedHome: 0,
-          };
+      return defaultPinFlags(visibilityProfile, pinTarget);
     };
 
     const stats = {
