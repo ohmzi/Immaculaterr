@@ -8,6 +8,7 @@ import {
   CircleAlert,
   Film,
   History,
+  Layers,
   MonitorPlay,
   RotateCcw,
   Search,
@@ -1940,6 +1941,44 @@ export const FaqPage = () => {
       ],
     },
     {
+      id: 'collection-library-view',
+      title: 'Collection Library View',
+      items: [
+        {
+          id: 'collection-library-view-options',
+          question: "Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?",
+          answer: (
+            <>
+              <p>
+                Yes. Choose a view in{' '}
+                <Link
+                  to="/command-center#command-center-collection-library-view"
+                  className={faqLinkClass}
+                >
+                  Command Center - Collection Library View
+                </Link>
+                .
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Default: follow the setting of the Plex library.</li>
+                <li>
+                  Hide collection, show items: the titles appear on their own. The collection stays in
+                  the Collections tab and in pinned rows.
+                </li>
+                <li>Hide items, show collection: only the collection appears.</li>
+                <li>Show both: the collection and its titles appear.</li>
+              </ul>
+              <p>
+                Plex has no per-viewer version of this setting, so it applies to everyone who uses the
+                library. It works best when the library is sorted by Title. Only collections made by
+                Immaculaterr change, and saving never deletes or recreates them.
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
+    {
       id: 'plex-user-monitoring',
       title: 'Plex User Monitoring',
       items: [
@@ -3465,6 +3504,8 @@ export const FaqPage = () => {
       'Upload a Netflix CSV to seed recommendations from your external watch history.',
     recommendations: 'Seeds, generated lists, and how recommendation rows refresh over time.',
     'plex-library-selection': 'Which Plex libraries can participate in manual and automatic runs.',
+    'collection-library-view':
+      "How Immaculaterr's collections and their titles appear in your Plex libraries.",
     'plex-user-monitoring': 'How viewer-specific datasets, monitoring, and row pinning work.',
     'immaculate-taste-profiles':
       'Advanced taste lanes, Observatory behavior, and profile matching rules.',
@@ -3553,6 +3594,10 @@ export const FaqPage = () => {
     'plex-library-selection': {
       icon: (className) => <Tv className={className} />,
       toneClass: 'text-sky-200',
+    },
+    'collection-library-view': {
+      icon: (className) => <Layers className={className} />,
+      toneClass: 'text-indigo-200',
     },
     'plex-user-monitoring': {
       icon: (className) => <Users className={className} />,

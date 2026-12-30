@@ -1,6 +1,7 @@
 export const FAQ_SECTION_BY_COMMAND_CENTER_CARD_ID = {
   'command-center-recommendations': 'recommendations',
   'command-center-plex-library-selection': 'plex-library-selection',
+  'command-center-collection-library-view': 'collection-library-view',
   'command-center-plex-user-monitoring': 'plex-user-monitoring',
   'command-center-immaculate-taste-profiles': 'immaculate-taste-profiles',
   'command-center-reset-immaculate-taste-collection': 'reset-immaculate-taste-collection',

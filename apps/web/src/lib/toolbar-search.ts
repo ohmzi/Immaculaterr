@@ -51,6 +51,13 @@ export const COMMAND_CENTER_SEARCH_TARGETS: ToolbarSearchTarget[] = [
     hash: 'command-center-plex-library-selection',
   }),
   createToolbarSearchTarget({
+    id: 'command-center-collection-library-view',
+    title: 'Collection Library View',
+    area: 'Command Center',
+    route: '/command-center',
+    hash: 'command-center-collection-library-view',
+  }),
+  createToolbarSearchTarget({
     id: 'command-center-plex-user-monitoring',
     title: 'Plex User Monitoring',
     area: 'Command Center',
@@ -254,6 +261,7 @@ const FAQ_SECTION_SEEDS: Array<[string, string]> = [
   ['task-manager-import-netflix-history', 'Netflix Watch History Import'],
   ['recommendations', 'Recommendations'],
   ['plex-library-selection', 'Plex Library Selection'],
+  ['collection-library-view', 'Collection Library View'],
   ['plex-user-monitoring', 'Plex User Monitoring'],
   ['immaculate-taste-profiles', 'Immaculate Taste Profiles'],
   ['collection-posters', 'Collection Posters'],

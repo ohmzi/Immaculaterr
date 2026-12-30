@@ -109,6 +109,11 @@ Pick a feature area first, then jump into the full section below.
 > Which Plex libraries can participate in manual and automatic runs.
 > [How does Plex Library Selection affect auto-runs and manual runs?](#how-does-plex-library-selection-affect-auto-runs-and-manual-runs)
 
+> ### [Collection Library View](#collection-library-view)
+>
+> How Immaculaterr's collections and their titles appear in your Plex libraries.
+> [Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?](#can-i-hide-immaculaterrs-collections-or-the-titles-inside-them-in-my-plex-library)
+
 > ### [Plex User Monitoring](#plex-user-monitoring)
 >
 > How viewer-specific datasets, monitoring, and row pinning work.
@@ -796,6 +801,21 @@ After setup, you can choose which movie/show libraries Immaculaterr is allowed t
 - If a run targets a library you turned off, that part is skipped instead of failing the whole job.
 - If no selected libraries are available for that media type, the run shows a clear skipped reason in the report.
 - When you save after de-selecting a library, Immaculaterr warns you because that library's dataset is removed and its curated collections are removed from Plex.
+
+## Collection Library View
+
+Open in app: [Command Center -> Collection Library View](/command-center#command-center-collection-library-view)
+
+### Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?
+
+Yes. Choose a view in [Command Center - Collection Library View](/command-center#command-center-collection-library-view).
+
+- **Default**: follow the setting of the Plex library.
+- **Hide collection, show items**: the titles appear on their own. The collection stays in the Collections tab and in pinned rows.
+- **Hide items, show collection**: only the collection appears.
+- **Show both**: the collection and its titles appear.
+
+Plex has no per-viewer version of this setting, so it applies to everyone who uses the library. It works best when the library is sorted by Title. Only collections made by Immaculaterr change, and saving never deletes or recreates them.
 
 ## Plex User Monitoring
 

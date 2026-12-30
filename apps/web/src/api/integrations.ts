@@ -181,3 +181,31 @@ export function savePlexMonitoringUsers(body: { selectedPlexUserIds: string[] })
     },
   );
 }
+
+export type CollectionViewMode = 'default' | 'hideCollection' | 'hideItems' | 'showBoth';
+
+export type PlexCollectionSettingsResponse = {
+  ok: true;
+  libraryViewMode: CollectionViewMode;
+};
+
+export type SavePlexCollectionSettingsResponse = PlexCollectionSettingsResponse & {
+  runId: string | null;
+};
+
+export function getPlexCollectionSettings() {
+  return fetchJson<PlexCollectionSettingsResponse>(
+    apiPath('/integrations/plex/collection-settings'),
+  );
+}
+
+export function savePlexCollectionSettings(body: { libraryViewMode: CollectionViewMode }) {
+  return fetchJson<SavePlexCollectionSettingsResponse>(
+    apiPath('/integrations/plex/collection-settings'),
+    {
+      method: 'PUT',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(body),
+    },
+  );
+}
