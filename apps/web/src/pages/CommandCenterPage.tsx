@@ -1,4 +1,5 @@
 import { SettingsPage } from '@/pages/VaultPage';
+import { CollectionLibraryViewCard } from '@/pages/command-center/CollectionLibraryViewCard';
 import {
   useMutation,
   useQueries,
@@ -4307,6 +4308,15 @@ export function CommandCenterPage() {
             ) : null}
             </div>
           </div>
+
+          <CollectionLibraryViewCard
+            cardId="command-center-collection-library-view"
+            flash={renderFeatureCardFlash('command-center-collection-library-view')}
+            faqButton={renderFeatureFaqButton(
+              'command-center-collection-library-view',
+              'Collection Library View',
+            )}
+          />
 
           {/* Plex User Monitoring */}
           <div id="command-center-plex-user-monitoring" className="relative scroll-mt-24">

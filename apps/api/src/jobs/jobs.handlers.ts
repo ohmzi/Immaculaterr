@@ -20,6 +20,7 @@ import { CuttingRoomPruneJob } from './cutting-room-prune.job';
 import { CuttingRoomWantedPruneJob } from './cutting-room-wanted-prune.job';
 import { CuttingRoomDuplicatesJob } from './cutting-room-duplicates.job';
 import { CuttingRoomLargeFilesJob } from './cutting-room-large-files.job';
+import { ApplyCollectionSettingsJob } from './apply-collection-settings.job';
 
 @Injectable()
 export class JobsHandlers {
@@ -44,6 +45,7 @@ export class JobsHandlers {
     private readonly cuttingRoomWantedPruneJob: CuttingRoomWantedPruneJob,
     private readonly cuttingRoomDuplicatesJob: CuttingRoomDuplicatesJob,
     private readonly cuttingRoomLargeFilesJob: CuttingRoomLargeFilesJob,
+    private readonly applyCollectionSettingsJob: ApplyCollectionSettingsJob,
   ) {}
 
   async run(jobId: string, ctx: JobContext): Promise<JobRunResult> {
@@ -88,6 +90,8 @@ export class JobsHandlers {
         return await this.cuttingRoomDuplicatesJob.run(ctx);
       case 'cuttingRoomLargeFiles':
         return await this.cuttingRoomLargeFilesJob.run(ctx);
+      case 'applyCollectionSettings':
+        return await this.applyCollectionSettingsJob.run(ctx);
       default:
         throw new Error(`No handler registered for jobId=${jobId}`);
     }

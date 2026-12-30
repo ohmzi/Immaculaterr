@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../db/prisma.service';
 import { SWEEP_ORDER, sortSweepUsers } from './refresher-sweep.utils';
 import { resolvePlexLibrarySelection } from '../plex/plex-library-selection.utils';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
 import {
   buildFreshOutMovieCollectionHubOrder,
   buildFreshOutShowCollectionHubOrder,
@@ -653,6 +654,7 @@ export class FreshOutOfTheOvenJob {
           machineIdentifier,
           plexUserId: user.id,
           plexUserTitle: user.plexAccountTitle,
+          libraryViewMode: readCollectionViewMode(settings),
           pinCollections: true,
           pinTarget,
           pinVisibilityProfile,

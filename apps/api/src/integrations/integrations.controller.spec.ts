@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { UpdatePlexCollectionSettingsDto } from './dto/integrations.dto';
 import { IntegrationsController } from './integrations.controller';
 
 describe('IntegrationsController plex libraries', () => {
@@ -72,6 +73,7 @@ describe('IntegrationsController plex libraries', () => {
       testConnection: jest.fn(),
     };
     const arrInstances = {};
+    const jobsService = { runJob: jest.fn() };
     const controller = new IntegrationsController(
       prisma as never,
       settingsService as never,
@@ -86,6 +88,7 @@ describe('IntegrationsController plex libraries', () => {
       seerr as never,
       {} as never,
       arrInstances as never,
+      jobsService as never,
     );
     return {
       controller,
@@ -96,6 +99,7 @@ describe('IntegrationsController plex libraries', () => {
       plexUsers,
       seerr,
       arrInstances,
+      jobsService,
     };
   };
 
@@ -657,5 +661,112 @@ describe('IntegrationsController plex libraries', () => {
     });
     expect(res.selectedPlexUserIds).toEqual(['plex-admin']);
     expect(res.excludedPlexUserIds).toEqual(['plex-user-2']);
+  });
+
+  describe('/plex/collection-settings', () => {
+    const request = { user: { id: 'u1' } } as never;
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+    const toBody = async (value: unknown) =>
+      (await pipe.transform(value, {
+        type: 'body',
+        metatype: UpdatePlexCollectionSettingsDto,
+      })) as UpdatePlexCollectionSettingsDto;
+
+    const setup = (libraryViewMode?: string) => {
+      const context = makeController();
+      const plex = {
+        baseUrl: 'http://plex:32400',
+        ...(libraryViewMode ? { collections: { libraryViewMode } } : {}),
+      };
+      context.settingsService.getInternalSettings.mockResolvedValue({
+        settings: { plex },
+        secrets: { plex: { token: 'token' } },
+      });
+      context.settingsService.updateSettings.mockImplementation(
+        (_userId: string, patch: { plex: object }) =>
+          Promise.resolve({ plex: { ...plex, ...patch.plex } }),
+      );
+      context.jobsService.runJob.mockResolvedValue({ id: 'run-1' });
+      return context;
+    };
+
+    it('GET returns default when nothing is saved', async () => {
+      const { controller } = setup();
+
+      await expect(controller.plexCollectionSettings(request)).resolves.toEqual(
+        { ok: true, libraryViewMode: 'default' },
+      );
+    });
+
+    it('PUT saves the mode and queues the apply job', async () => {
+      const { controller, settingsService, jobsService } = setup();
+
+      const result = await controller.savePlexCollectionSettings(
+        request,
+        await toBody({ libraryViewMode: 'hideItems' }),
+      );
+
+      expect(settingsService.updateSettings).toHaveBeenCalledWith('u1', {
+        plex: { collections: { libraryViewMode: 'hideItems' } },
+      });
+      expect(jobsService.runJob).toHaveBeenCalledWith({
+        jobId: 'applyCollectionSettings',
+        trigger: 'manual',
+        dryRun: false,
+        userId: 'u1',
+      });
+      expect(result).toEqual({
+        ok: true,
+        libraryViewMode: 'hideItems',
+        runId: 'run-1',
+      });
+    });
+
+    it.each([
+      ['the same value', { libraryViewMode: 'hideItems' }],
+      ['an empty body', {}],
+      ['null', { libraryViewMode: null }],
+    ])('PUT with %s changes nothing', async (_label, value) => {
+      const { controller, settingsService, jobsService } = setup('hideItems');
+
+      const result = await controller.savePlexCollectionSettings(
+        request,
+        await toBody(value),
+      );
+
+      expect(settingsService.updateSettings).not.toHaveBeenCalled();
+      expect(jobsService.runJob).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        ok: true,
+        libraryViewMode: 'hideItems',
+        runId: null,
+      });
+    });
+
+    it('PUT keeps the saved mode when the job cannot be queued', async () => {
+      const { controller, jobsService } = setup();
+      jobsService.runJob.mockRejectedValue(new Error('queue is full'));
+
+      await expect(
+        controller.savePlexCollectionSettings(
+          request,
+          await toBody({ libraryViewMode: 'showBoth' }),
+        ),
+      ).resolves.toEqual({
+        ok: true,
+        libraryViewMode: 'showBoth',
+        runId: null,
+      });
+    });
+
+    it('rejects an unknown mode', async () => {
+      await expect(
+        toBody({ libraryViewMode: 'hideEverything' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 });

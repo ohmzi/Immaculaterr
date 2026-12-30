@@ -1,4 +1,8 @@
-import { Allow, IsArray, IsBoolean, IsOptional } from 'class-validator';
+import { Allow, IsArray, IsBoolean, IsIn, IsOptional } from 'class-validator';
+import {
+  COLLECTION_VIEW_MODES,
+  type CollectionViewMode,
+} from '../../plex/plex-collection-view.utils';
 
 export class UpdatePlexLibrariesDto {
   @IsOptional()
@@ -14,6 +18,12 @@ export class UpdatePlexMonitoringUsersDto {
   @IsOptional()
   @IsArray()
   selectedPlexUserIds?: unknown[];
+}
+
+export class UpdatePlexCollectionSettingsDto {
+  @IsOptional()
+  @IsIn(COLLECTION_VIEW_MODES)
+  libraryViewMode?: CollectionViewMode;
 }
 
 export class TestSavedIntegrationDto {

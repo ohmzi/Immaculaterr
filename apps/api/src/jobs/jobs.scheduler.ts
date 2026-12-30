@@ -26,6 +26,8 @@ const UNSCHEDULABLE_JOB_IDS = new Set<string>([
   'cuttingRoomWantedPrune',
   'cuttingRoomDuplicates',
   'cuttingRoomLargeFiles',
+  // Queued when collection settings are saved
+  'applyCollectionSettings',
 ]);
 
 @Injectable()

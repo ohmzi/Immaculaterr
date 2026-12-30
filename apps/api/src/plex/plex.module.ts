@@ -12,6 +12,7 @@ import { PlexWatchlistService } from './plex-watchlist.service';
 import { PlexDuplicatesService } from './plex-duplicates.service';
 import { PlexConnectivityMonitorService } from './plex-connectivity-monitor.service';
 import { PlexActivitiesMonitorService } from './plex-activities-monitor.service';
+import { PlexManagedCollectionsService } from './plex-managed-collections.service';
 import { PlexUsersService } from './plex-users.service';
 
 @Module({
@@ -22,6 +23,7 @@ import { PlexUsersService } from './plex-users.service';
     PlexServerService,
     PlexAnalyticsService,
     PlexCuratedCollectionsService,
+    PlexManagedCollectionsService,
     CollectionArtworkService,
     PlexUsersService,
     PlexWatchlistService,
@@ -34,6 +36,7 @@ import { PlexUsersService } from './plex-users.service';
     PlexServerService,
     PlexAnalyticsService,
     PlexCuratedCollectionsService,
+    PlexManagedCollectionsService,
     CollectionArtworkService,
     PlexUsersService,
     PlexWatchlistService,

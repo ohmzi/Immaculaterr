@@ -1,3 +1,4 @@
+import type { CollectionViewMode } from './plex-collection-view.utils';
 import { basename } from 'node:path';
 import { CollectionArtworkService } from './collection-artwork.service';
 import { PlexCuratedCollectionsService } from './plex-curated-collections.service';
@@ -707,6 +708,99 @@ describe('PlexCuratedCollectionsService rebuild fallback', () => {
       plexCollectionKey: 'new-tv',
       desiredCount: 2,
     });
+  });
+});
+
+describe('PlexCuratedCollectionsService library view mode', () => {
+  async function rebuild(params: {
+    libraryViewMode?: CollectionViewMode;
+    setCollectionMode?: () => Promise<void>;
+    dryRun?: boolean;
+  }) {
+    const plexServer = {
+      listCollectionsForSectionKey: jest.fn(() => Promise.resolve([])),
+      findCollectionRatingKey: jest.fn(() => Promise.resolve(null)),
+      createCollection: jest.fn(() => Promise.resolve('new-1')),
+      getCollectionItems: jest.fn(() =>
+        Promise.resolve([{ ratingKey: '7', title: 'Alien' }]),
+      ),
+      addItemToCollection: jest.fn(() => Promise.resolve(undefined)),
+      setCollectionSort: jest.fn(() => Promise.resolve(undefined)),
+      setCollectionMode: jest.fn(
+        params.setCollectionMode ?? (() => Promise.resolve()),
+      ),
+      moveCollectionItem: jest.fn(() => Promise.resolve(undefined)),
+      uploadCollectionPoster: jest.fn(() => Promise.resolve(undefined)),
+      uploadCollectionBackground: jest.fn(() => Promise.resolve(undefined)),
+    };
+    const service = new PlexCuratedCollectionsService(
+      plexServer as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[0],
+      createCollectionArtworkStub() as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[1],
+    );
+    const ctx = { ...createTestCtx(), dryRun: params.dryRun ?? false };
+    const result = await service.rebuildMovieCollection({
+      ctx: ctx as unknown as Parameters<
+        PlexCuratedCollectionsService['rebuildMovieCollection']
+      >[0]['ctx'],
+      baseUrl: 'http://plex.local:32400',
+      token: 'token',
+      machineIdentifier: 'machine-1',
+      movieSectionKey: '1',
+      collectionName: 'Change of Movie Taste (alice)',
+      desiredItems: [{ ratingKey: '7', title: 'Alien' }],
+      pinCollections: false,
+      ...(params.libraryViewMode
+        ? { libraryViewMode: params.libraryViewMode }
+        : {}),
+    });
+    return { plexServer, ctx, result };
+  }
+
+  it('sets the configured mode on the rebuilt collection', async () => {
+    const { plexServer } = await rebuild({ libraryViewMode: 'hideItems' });
+
+    expect(plexServer.setCollectionMode).toHaveBeenCalledTimes(1);
+    expect(plexServer.setCollectionMode).toHaveBeenCalledWith({
+      baseUrl: 'http://plex.local:32400',
+      token: 'token',
+      collectionRatingKey: 'new-1',
+      mode: 1,
+    });
+  });
+
+  it.each([undefined, 'default'] as const)(
+    'leaves the Plex mode alone when the setting is %s',
+    async (libraryViewMode) => {
+      const { plexServer } = await rebuild({ libraryViewMode });
+
+      expect(plexServer.setCollectionMode).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not write the mode in a dry run', async () => {
+    const { plexServer } = await rebuild({
+      libraryViewMode: 'hideItems',
+      dryRun: true,
+    });
+
+    expect(plexServer.setCollectionMode).not.toHaveBeenCalled();
+  });
+
+  it('finishes the rebuild with a warning when Plex rejects the mode', async () => {
+    const { ctx, result } = await rebuild({
+      libraryViewMode: 'showBoth',
+      setCollectionMode: () => Promise.reject(new Error('HTTP 500')),
+    });
+
+    expect(result).toMatchObject({ plexCollectionKey: 'new-1' });
+    expect(ctx.warn).toHaveBeenCalledWith(
+      'collection: failed to set library view mode (continuing)',
+      expect.objectContaining({ error: 'HTTP 500' }),
+    );
   });
 });
 

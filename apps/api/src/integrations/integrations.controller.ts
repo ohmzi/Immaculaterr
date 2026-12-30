@@ -30,7 +30,10 @@ import {
   resolvePlexUserMonitoringSelection,
   sanitizePlexUserIds,
 } from '../plex/plex-user-selection.utils';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
 import { resolveCuratedCollectionBaseName } from '../plex/plex-collections.utils';
+import { JobsService } from '../jobs/jobs.service';
+import { truncateErrorMessage } from '../log.utils';
 import { PlexService } from '../plex/plex.service';
 import { PlexServerService } from '../plex/plex-server.service';
 import { PlexUsersService } from '../plex/plex-users.service';
@@ -43,6 +46,7 @@ import { SonarrService } from '../sonarr/sonarr.service';
 import { TmdbService } from '../tmdb/tmdb.service';
 import { ArrInstanceService } from '../arr-instances/arr-instance.service';
 import {
+  UpdatePlexCollectionSettingsDto,
   UpdatePlexLibrariesDto,
   UpdatePlexMonitoringUsersDto,
   TestSavedIntegrationDto,
@@ -288,6 +292,7 @@ export class IntegrationsController {
     private readonly seerr: SeerrService,
     private readonly tautulli: TautulliService,
     private readonly arrInstances: ArrInstanceService,
+    private readonly jobsService: JobsService,
   ) {}
 
   private asServiceSecretId(integrationId: string): ServiceSecretId | null {
@@ -994,6 +999,57 @@ export class IntegrationsController {
       autoIncludeNewUsers: true,
       ...(warning ? { warning } : {}),
     };
+  }
+
+  @Get('plex/collection-settings')
+  async plexCollectionSettings(@Req() req: AuthenticatedRequest) {
+    const { settings } = await this.settingsService.getInternalSettings(
+      req.user.id,
+    );
+    return { ok: true, libraryViewMode: readCollectionViewMode(settings) };
+  }
+
+  @Put('plex/collection-settings')
+  async savePlexCollectionSettings(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdatePlexCollectionSettingsDto,
+  ) {
+    const userId = req.user.id;
+    const { settings } = await this.settingsService.getInternalSettings(userId);
+    const savedMode = readCollectionViewMode(settings);
+    const libraryViewMode = body.libraryViewMode ?? savedMode;
+    if (libraryViewMode === savedMode) {
+      return { ok: true, libraryViewMode, runId: null };
+    }
+
+    await this.settingsService.updateSettings(userId, {
+      plex: { collections: { libraryViewMode } },
+    });
+    return {
+      ok: true,
+      libraryViewMode,
+      runId: await this.queueCollectionSettingsRun(userId),
+    };
+  }
+
+  // The setting is already saved and also applies at the next rebuild, so a full queue is not an error.
+  private async queueCollectionSettingsRun(
+    userId: string,
+  ): Promise<string | null> {
+    try {
+      const run = await this.jobsService.runJob({
+        jobId: 'applyCollectionSettings',
+        trigger: 'manual',
+        dryRun: false,
+        userId,
+      });
+      return run.id;
+    } catch (err) {
+      this.logger.warn(
+        `Could not queue applyCollectionSettings: ${truncateErrorMessage(err)}`,
+      );
+      return null;
+    }
   }
 
   @Post('test/:integrationId')
