@@ -85,6 +85,27 @@ export function normalizeTitleForMatching(raw: string): string {
   return s;
 }
 
+export function toTitleMatchKey(
+  value: string | null | undefined,
+  separator: '' | ' ',
+): string {
+  return (value ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, separator)
+    .trim();
+}
+
+export function decodePlexTextEntities(value: string): string {
+  if (!value || !value.includes('&')) return value ?? '';
+  let result = decodeHtmlEntities(value);
+  if (result !== value) {
+    const second = decodeHtmlEntities(result);
+    if (second !== result) return second;
+  }
+  return result;
+}
+
 export function buildTitleQueryVariants(title: string): string[] {
   const base = normalizeTitleForMatching(title);
   if (!base) return [];
