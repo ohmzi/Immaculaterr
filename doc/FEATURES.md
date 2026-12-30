@@ -30,7 +30,7 @@ Everything Immaculaterr does, in detail. The [README](../README.md) has the shor
 
 - **Uses a flexible recommendation engine**
   - TMDB is the main source.
-  - Google and OpenAI are optional helpers for widening or refining results.
+  - Web search (Keenable or Google) and OpenAI are optional helpers for widening or refining results.
   - You can tune the mix between titles available now and future releases.
 
 - **Sends missing titles where you want them**
@@ -80,7 +80,7 @@ Everything Immaculaterr does, in detail. The [README](../README.md) has the shor
 
 - **Connects to the rest of your stack**
   - Required: Plex. For fetching what is missing: Radarr, Sonarr, or Seerr.
-  - For metadata and discovery: TMDB, with Google and OpenAI as optional helpers.
+  - For metadata and discovery: TMDB, with web search (Keenable or Google) and OpenAI as optional helpers.
   - Optional: Tautulli, which gives Cutting Room richer watch history than Plex alone. It has its own step in the setup wizard and a testable card in the Vault — and everything still works without it.
 
 - **Feels quick to live in**
@@ -105,6 +105,7 @@ Integrations
 | **Seerr** | ➖ | Alternative, centralized request route instead of direct ARR sends. |
 | **Tautulli** | ⬜ | Richer watch history for Cutting Room than Plex alone. Everything still works without it. |
 | **OpenAI** | ⬜ | Optional helper for widening or refining recommendation results. |
-| **Google** | ⬜ | Optional helper for widening or refining recommendation results. |
+| **Keenable** | ⬜ | Optional web search for widening recommendation results. Used when both it and Google are on. |
+| **Google** | ⬜ | Optional web search for the same. Google discontinues this API on 1 January 2027. |
 
 ✅ required · ➖ at least one needed to fetch missing titles · ⬜ fully optional

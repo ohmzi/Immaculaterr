@@ -19,6 +19,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { KeenablePrivacyNotice } from '@/components/WebSearchNotices';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { RadarrLogo, SonarrLogo } from '@/components/ArrLogos';
@@ -180,7 +181,7 @@ export const FaqPage = () => {
             <ul className="list-disc pl-5 space-y-1">
               <li>
                 <span className="font-semibold text-white/85">Vault</span>: connect services (Plex,
-                Radarr/Sonarr/Seerr, TMDB, optional Google/OpenAI).
+                Radarr/Sonarr/Seerr, TMDB, optional Keenable/Google/OpenAI).
               </li>
               <li>
                 <span className="font-semibold text-white/85">Command Center</span>: tune how the
@@ -1664,8 +1665,8 @@ export const FaqPage = () => {
               <ul className="list-disc pl-5 space-y-1">
                 <li>TMDB is always the starting point for candidate titles.</li>
                 <li>
-                  If Google and/or OpenAI are enabled in Vault, they can widen discovery or refine
-                  the final list.
+                  If Keenable, Google and/or OpenAI are enabled in Vault, they can widen discovery or
+                  refine the final list.
                 </li>
                 <li>
                   The current-vs-future release dial changes how much of the final mix leans toward
@@ -1676,6 +1677,30 @@ export const FaqPage = () => {
                   or route through Seerr.
                 </li>
               </ul>
+            </>
+          ),
+        },
+        {
+          id: 'recommendations-web-search',
+          question: 'Which web search should I use, Keenable or Google?',
+          answer: (
+            <>
+              <p>
+                Web search is optional. It looks for extra titles that TMDB did not suggest. Set it
+                up in Vault.
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Keenable needs only an API key. If both are on, Keenable is used.</li>
+                <li>
+                  Google discontinues its search API on 1 January 2027. Until then, an existing
+                  Google setup keeps working.
+                </li>
+                <li>
+                  If a search fails, the task still finishes without web results. Its report shows
+                  the search as skipped, and its log says why.
+                </li>
+              </ul>
+              <KeenablePrivacyNotice />
             </>
           ),
         },
@@ -1809,8 +1834,8 @@ export const FaqPage = () => {
                 </li>
               </ol>
               <p className="mt-3">
-                If Google or OpenAI are enabled, they can still widen or curate the pool, but the
-                core ranking now follows the flow above.
+                If Keenable, Google or OpenAI are enabled, they can still widen or curate the pool,
+                but the core ranking now follows the flow above.
               </p>
             </>
           ),

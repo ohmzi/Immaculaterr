@@ -45,6 +45,9 @@ import {
   SonarrLogo,
   TmdbLogo,
 } from '@/components/ArrLogos';
+import { GoogleSearchShutdownNotice } from '@/components/WebSearchNotices';
+import { describeKeenableTestError } from '@/lib/keenable';
+import { KeenableSearchCard } from '@/pages/vault/KeenableSearchCard';
 import { createPayloadEnvelope } from '@/lib/security/clientCredentialEnvelope';
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 
@@ -62,6 +65,7 @@ type IntegrationId =
   | 'seerr'
   | 'tautulli'
   | 'google'
+  | 'keenable'
   | 'openai';
 
 function readString(obj: unknown, path: string): string {
@@ -324,6 +328,7 @@ export const SettingsPage = ({
     const seerrEnabledSaved = readBool(settings, 'seerr.enabled');
     const tautulliEnabledSaved = readBool(settings, 'tautulli.enabled');
     const googleEnabledSaved = readBool(settings, 'google.enabled');
+    const nextKeenableEnabled = readBool(settings, 'keenable.enabled') ?? false;
     const openAiEnabledSaved = readBool(settings, 'openai.enabled');
 
     const nextRadarrEnabled = radarrEnabledSaved ?? Boolean(secrets.radarr);
@@ -339,6 +344,7 @@ export const SettingsPage = ({
     setSeerrEnabled(nextSeerrEnabled);
     setTautulliEnabled(nextTautulliEnabled);
     setGoogleEnabled(nextGoogleEnabled);
+    setKeenableEnabled(nextKeenableEnabled);
     setOpenAiEnabled(nextOpenAiEnabled);
 
     // Initialize UI status (only once per mount): enabled+saved creds => Active.
@@ -350,6 +356,7 @@ export const SettingsPage = ({
       setSonarrTouched(false);
       setSeerrTouched(false);
       setGoogleTouched(false);
+      setKeenableTouched(false);
       setOpenAiTouched(false);
 
       setPlexTestOk(secrets.plex ? true : null);
@@ -366,6 +373,7 @@ export const SettingsPage = ({
       setGoogleTestOk(
         nextGoogleEnabled && Boolean(secrets.google) && Boolean(googleSearchEngineIdSaved) ? true : null,
       );
+      setKeenableTestOk(nextKeenableEnabled && Boolean(secrets.keenable) ? true : null);
       setOpenAiTestOk(nextOpenAiEnabled && Boolean(secrets.openai) ? true : null);
     }
 
@@ -495,6 +503,7 @@ export const SettingsPage = ({
 
   const [googleSearchEngineId, setGoogleSearchEngineId] = useState('');
   const [googleApiKey, setGoogleApiKey] = useState('');
+  const [keenableApiKey, setKeenableApiKey] = useState('');
 
   const [openAiApiKey, setOpenAiApiKey] = useState('');
 
@@ -512,6 +521,7 @@ export const SettingsPage = ({
       | 'seerr'
       | 'tautulli'
       | 'google'
+      | 'keenable'
       | 'openai';
     secretField: 'token' | 'apiKey';
     value: string;
@@ -581,6 +591,7 @@ export const SettingsPage = ({
       | 'seerr'
       | 'tautulli'
       | 'google'
+      | 'keenable'
       | 'openai';
     secretField: 'token' | 'apiKey';
     rawSecret: string;
@@ -613,6 +624,7 @@ export const SettingsPage = ({
   const [seerrEnabled, setSeerrEnabled] = useState(false);
   const [tautulliEnabled, setTautulliEnabled] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [keenableEnabled, setKeenableEnabled] = useState(false);
   const [openAiEnabled, setOpenAiEnabled] = useState(false);
 
   // Note: enabled toggles are driven by settings (with a legacy fallback above),
@@ -629,6 +641,7 @@ export const SettingsPage = ({
   const [seerrTouched, setSeerrTouched] = useState(false);
   const [tautulliTouched, setTautulliTouched] = useState(false);
   const [googleTouched, setGoogleTouched] = useState(false);
+  const [keenableTouched, setKeenableTouched] = useState(false);
   const [openAiTouched, setOpenAiTouched] = useState(false);
 
   const [plexTestOk, setPlexTestOk] = useState<boolean | null>(null);
@@ -638,6 +651,7 @@ export const SettingsPage = ({
   const [seerrTestOk, setSeerrTestOk] = useState<boolean | null>(null);
   const [tautulliTestOk, setTautulliTestOk] = useState<boolean | null>(null);
   const [googleTestOk, setGoogleTestOk] = useState<boolean | null>(null);
+  const [keenableTestOk, setKeenableTestOk] = useState<boolean | null>(null);
   const [openAiTestOk, setOpenAiTestOk] = useState<boolean | null>(null);
 
   const [plexIsTesting, setPlexIsTesting] = useState(false);
@@ -647,6 +661,7 @@ export const SettingsPage = ({
   const [seerrIsTesting, setSeerrIsTesting] = useState(false);
   const [tautulliIsTesting, setTautulliIsTesting] = useState(false);
   const [googleIsTesting, setGoogleIsTesting] = useState(false);
+  const [keenableIsTesting, setKeenableIsTesting] = useState(false);
   const [openAiIsTesting, setOpenAiIsTesting] = useState(false);
   const [arrInstanceIsTestingById, setArrInstanceIsTestingById] = useState<
     Record<string, boolean>
@@ -665,6 +680,7 @@ export const SettingsPage = ({
   const seerrTestRunId = useRef(0);
   const tautulliTestRunId = useRef(0);
   const googleTestRunId = useRef(0);
+  const keenableTestRunId = useRef(0);
   const openAiTestRunId = useRef(0);
 
   // Plex OAuth state
@@ -858,6 +874,7 @@ export const SettingsPage = ({
         Boolean(secretsPresent.tautulli);
       const curGoogleEnabled =
         readBool(currentSettings, 'google.enabled') ?? Boolean(secretsPresent.google);
+      const curKeenableEnabled = readBool(currentSettings, 'keenable.enabled') ?? false;
       const curOpenAiEnabled =
         readBool(currentSettings, 'openai.enabled') ?? Boolean(secretsPresent.openai);
 
@@ -918,6 +935,10 @@ export const SettingsPage = ({
       if (googleIdChanged) googleSettings.searchEngineId = nextGoogleSearchEngineId;
       if (Object.keys(googleSettings).length) settingsPatch.google = googleSettings;
 
+      if (keenableEnabled !== curKeenableEnabled) {
+        settingsPatch.keenable = { enabled: keenableEnabled };
+      }
+
       const openAiSettings: Record<string, unknown> = {};
       if (openAiEnabledChanged) openAiSettings.enabled = openAiEnabled;
       if (Object.keys(openAiSettings).length) settingsPatch.openai = openAiSettings;
@@ -962,6 +983,12 @@ export const SettingsPage = ({
       const googleKeyChanged = googleEnabled && Boolean(googleKeyTrimmed);
       if (googleKeyChanged) {
         secretsPatch.google = { apiKey: googleKeyTrimmed };
+      }
+
+      const keenableKeyTrimmed = keenableApiKey.trim();
+      const keenableKeyChanged = keenableEnabled && Boolean(keenableKeyTrimmed);
+      if (keenableKeyChanged) {
+        secretsPatch.keenable = { apiKey: keenableKeyTrimmed };
       }
 
       const openAiKeyTrimmed = openAiApiKey.trim();
@@ -1099,6 +1126,23 @@ export const SettingsPage = ({
         });
       }
 
+      // Keenable: validate if apiKey changed (and enabled)
+      const keenableBecameEnabled = keenableEnabled && !curKeenableEnabled;
+      if (keenableEnabled && (keenableBecameEnabled || keenableKeyChanged)) {
+        if (!keenableKeyChanged && !secretsPresent.keenable) throw new Error('Please enter Keenable API Key');
+        const secretPayload = await buildIntegrationSecretPayload({
+          service: 'keenable',
+          secretField: 'apiKey',
+          rawSecret: keenableKeyTrimmed,
+          secretRef: secretRefs.keenable ?? '',
+        });
+        await callIntegrationTest('keenable', {
+          ...secretPayload,
+        }).catch((error: unknown) => {
+          throw new Error(describeKeenableTestError(error));
+        });
+      }
+
       // OpenAI: validate if apiKey changed (and enabled)
       const openAiBecameEnabled = openAiEnabled && !curOpenAiEnabled;
       if (openAiEnabled && (openAiBecameEnabled || openAiKeyChanged)) {
@@ -1159,6 +1203,7 @@ export const SettingsPage = ({
       setTautulliApiKey('');
       setTmdbApiKey('');
       setGoogleApiKey('');
+      setKeenableApiKey('');
       setOpenAiApiKey('');
 
       await queryClient.invalidateQueries({ queryKey: ['settings'] });
@@ -1354,7 +1399,7 @@ export const SettingsPage = ({
 
   const integrationEnabledMutation = useMutation({
     mutationFn: async (params: {
-      integration: 'radarr' | 'sonarr' | 'seerr' | 'tautulli' | 'google' | 'openai';
+      integration: 'radarr' | 'sonarr' | 'seerr' | 'tautulli' | 'google' | 'keenable' | 'openai';
       enabled: boolean;
     }) =>
       putSettings({
@@ -1885,6 +1930,61 @@ export const SettingsPage = ({
   ]);
 
   // skipcq: JS-R1005 - Connection test handles transport, retries, and UX states.
+  const testKeenableConnection = useCallback(async (mode: TestMode = 'manual'): Promise<boolean | null> => {
+    const toastId = mode === 'manual' ? toast.loading('Testing Keenable Search connection...') : undefined;
+    const startedAt = Date.now();
+    const showError = (message: string, opts?: { immediate?: boolean }) => {
+      if (mode === 'background') return;
+      const doToast = () => {
+        if (toastId) toast.error(message, { id: toastId });
+        else toast.error(message);
+      };
+      if (opts?.immediate) {
+        doToast();
+        return;
+      }
+      const remaining = Math.max(0, 1000 - (Date.now() - startedAt));
+      if (remaining) setTimeout(doToast, remaining);
+      else doToast();
+    };
+    const showSuccess = (message: string) => {
+      if (!toastId) return;
+      const doToast = () => toast.success(message, { id: toastId });
+      const remaining = Math.max(0, 1000 - (Date.now() - startedAt));
+      if (remaining) setTimeout(doToast, remaining);
+      else doToast();
+    };
+
+    try {
+      const apiKey = keenableApiKey.trim();
+
+      if (!secretsPresent.keenable && !apiKey) {
+        showError('Please enter Keenable API Key', { immediate: true });
+        return null;
+      }
+
+      const secretPayload = await buildIntegrationSecretPayload({
+        service: 'keenable',
+        secretField: 'apiKey',
+        rawSecret: apiKey,
+        secretRef: secretRefs.keenable ?? '',
+      });
+      await callIntegrationTest('keenable', { ...secretPayload });
+      if (mode === 'manual') showSuccess('Connected to Keenable Search.');
+      return true;
+    } catch (error) {
+      showError(describeKeenableTestError(error));
+      return false;
+    }
+  }, [
+    buildIntegrationSecretPayload,
+    callIntegrationTest,
+    keenableApiKey,
+    secretRefs.keenable,
+    secretsPresent.keenable,
+  ]);
+
+  // skipcq: JS-R1005 - Connection test handles transport, retries, and UX states.
   const testOpenAiConnection = useCallback(async (mode: TestMode = 'manual'): Promise<boolean | null> => {
     const toastId = mode === 'manual' ? toast.loading('Testing OpenAI connection...') : undefined;
     const startedAt = Date.now();
@@ -2094,6 +2194,27 @@ export const SettingsPage = ({
     if (typeof result === 'boolean') setGoogleTestOk(result);
     return typeof result === 'boolean' ? result : null;
   }, [testGoogleConnection]);
+
+  const runKeenableTest = useCallback(async (mode: TestMode): Promise<boolean | null> => {
+    const runId = ++keenableTestRunId.current;
+    const startedAt = Date.now();
+    setKeenableIsTesting(true);
+    const result = await testKeenableConnection(mode);
+    if (keenableTestRunId.current !== runId) return null;
+
+    if (typeof result === 'boolean') {
+      const elapsed = Date.now() - startedAt;
+      const remaining = Math.max(0, 1000 - elapsed);
+      if (remaining) {
+        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+        if (keenableTestRunId.current !== runId) return null;
+      }
+    }
+
+    setKeenableIsTesting(false);
+    if (typeof result === 'boolean') setKeenableTestOk(result);
+    return typeof result === 'boolean' ? result : null;
+  }, [testKeenableConnection]);
 
   const runOpenAiTest = useCallback(async (mode: TestMode): Promise<boolean | null> => {
     const runId = ++openAiTestRunId.current;
@@ -2356,6 +2477,7 @@ export const SettingsPage = ({
           | 'seerr'
           | 'tautulli'
           | 'google'
+          | 'keenable'
           | 'openai';
         label: string;
         run: () => Promise<boolean | null>;
@@ -2371,6 +2493,7 @@ export const SettingsPage = ({
       if (seerrEnabled) tasks.push({ key: 'seerr', label: 'Seerr', run: () => runSeerrTest('background'), disableOnFail: true });
       if (tautulliEnabled) tasks.push({ key: 'tautulli', label: 'Tautulli', run: () => runTautulliTest('background'), disableOnFail: true });
       if (googleEnabled) tasks.push({ key: 'google', label: 'Google', run: () => runGoogleTest('background'), disableOnFail: true });
+      if (keenableEnabled) tasks.push({ key: 'keenable', label: 'Keenable', run: () => runKeenableTest('background'), disableOnFail: true });
       if (openAiEnabled) tasks.push({ key: 'openai', label: 'OpenAI', run: () => runOpenAiTest('background'), disableOnFail: true });
 
       const results = await Promise.all(
@@ -2412,6 +2535,9 @@ export const SettingsPage = ({
           } else if (r.key === 'google') {
             setGoogleEnabled(false);
             disablePatch.google = { enabled: false };
+          } else if (r.key === 'keenable') {
+            setKeenableEnabled(false);
+            disablePatch.keenable = { enabled: false };
           } else if (r.key === 'openai') {
             setOpenAiEnabled(false);
             disablePatch.openai = { enabled: false };
@@ -2446,9 +2572,11 @@ export const SettingsPage = ({
     seerrEnabled,
     tautulliEnabled,
     googleEnabled,
+    keenableEnabled,
     openAiEnabled,
     queryClient,
     runGoogleTest,
+    runKeenableTest,
     runOpenAiTest,
     runPlexTest,
     runRadarrTest,
@@ -2561,6 +2689,8 @@ export const SettingsPage = ({
     tautulliTouched || Boolean(tautulliApiKey.trim());
   const googleNeedsTest =
     googleTouched || Boolean(googleApiKey.trim());
+  const keenableNeedsTest =
+    keenableTouched || Boolean(keenableApiKey.trim());
   const openAiNeedsTest =
     openAiTouched || Boolean(openAiApiKey.trim());
 
@@ -2637,6 +2767,17 @@ export const SettingsPage = ({
           : googleNeedsTest
             ? 'test'
             : 'inactive';
+  const keenableStatus: StatusPillVariant = !keenableEnabled
+    ? 'inactive'
+    : keenableIsTesting
+      ? 'testing'
+      : keenableTestOk === true
+        ? 'active'
+        : keenableTestOk === false
+          ? 'inactive'
+          : keenableNeedsTest
+            ? 'test'
+            : 'inactive';
   const openAiStatus: StatusPillVariant = !openAiEnabled
     ? 'inactive'
     : openAiIsTesting
@@ -2695,6 +2836,10 @@ export const SettingsPage = ({
   const markGoogleEdited = useCallback(() => {
     setGoogleTouched(true);
     setGoogleTestOk(null);
+  }, []);
+  const markKeenableEdited = useCallback(() => {
+    setKeenableTouched(true);
+    setKeenableTestOk(null);
   }, []);
 
   const markOpenAiEdited = useCallback(() => {
@@ -2959,12 +3104,16 @@ export const SettingsPage = ({
     runAsyncTask(runGoogleTest('manual'));
   }, [runGoogleTest]);
 
+  const handleKeenableManualTest = useCallback(() => {
+    runAsyncTask(runKeenableTest('manual'));
+  }, [runKeenableTest]);
+
   const handleOpenAiManualTest = useCallback(() => {
     runAsyncTask(runOpenAiTest('manual'));
   }, [runOpenAiTest]);
 
   const persistIntegrationEnabledState = useCallback((params: {
-    integration: 'radarr' | 'sonarr' | 'seerr' | 'tautulli' | 'google' | 'openai';
+    integration: 'radarr' | 'sonarr' | 'seerr' | 'tautulli' | 'google' | 'keenable' | 'openai';
     enabled: boolean;
     restoreEnabledState: () => void;
     serviceName: string;
@@ -3136,6 +3285,36 @@ export const SettingsPage = ({
     persistIntegrationEnabledState,
     runGoogleTest,
     shouldAutoTestGoogle,
+  ]);
+
+  const handleKeenableToggle = useCallback(() => {
+    const previousEnabled = keenableEnabled;
+    const nextEnabled = !keenableEnabled;
+    setKeenableEnabled(nextEnabled);
+    setKeenableTestOk(null);
+    keenableTestRunId.current += 1;
+    setKeenableIsTesting(false);
+
+    persistIntegrationEnabledState({
+      integration: 'keenable',
+      enabled: nextEnabled,
+      restoreEnabledState: () => {
+        setKeenableEnabled(previousEnabled);
+      },
+      serviceName: 'Keenable',
+    });
+
+    const usesSavedCreds = Boolean(secretsPresent.keenable) && !keenableApiKey.trim();
+    if (nextEnabled && usesSavedCreds && !keenableTouched) {
+      runAsyncTask(runKeenableTest('auto'));
+    }
+  }, [
+    keenableApiKey,
+    keenableEnabled,
+    keenableTouched,
+    persistIntegrationEnabledState,
+    runKeenableTest,
+    secretsPresent.keenable,
   ]);
 
   const handleOpenAiToggle = useCallback(() => {
@@ -4600,11 +4779,56 @@ export const SettingsPage = ({
                           />
                         </div>
                       </div>
+                      <div className="mt-3">
+                        <GoogleSearchShutdownNotice />
+                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
                 </div>
               </div>
+
+              {/* Keenable Settings */}
+              <KeenableSearchCard
+                flash={renderVaultCardFlash('vault-keenable')}
+                enabled={keenableEnabled}
+                isTesting={keenableStatus === 'testing'}
+                canTest={
+                  keenableEnabled &&
+                  keenableStatus !== 'testing' &&
+                  (keenableStatus !== 'inactive' || keenableTestOk === false)
+                }
+                isTogglePending={
+                  integrationEnabledMutation.isPending &&
+                  integrationEnabledMutation.variables?.integration === 'keenable'
+                }
+                animateExpand={allowCardExpandAnimations.current}
+                statusText={statusLabel(keenableStatus)}
+                classes={{
+                  card: cardClass,
+                  header: cardHeaderClass,
+                  title: cardTitleClass,
+                  label: labelClass,
+                  statusPill: statusPillClass(keenableStatus),
+                  statusDot: statusDotClass(keenableStatus),
+                  toggleTrack: toggleTrackClass(keenableEnabled),
+                  toggleThumb: toggleThumbClass(keenableEnabled),
+                }}
+                onTest={handleKeenableManualTest}
+                onToggle={handleKeenableToggle}
+                keyInput={
+                  <MaskedSecretInput
+                    value={keenableApiKey}
+                    setValue={setKeenableApiKey}
+                    hasSavedValue={Boolean(secretsPresent.keenable)}
+                    onEditStart={markKeenableEdited}
+                    placeholder={
+                      secretsPresent.keenable ? 'Saved (enter new to replace)' : 'Enter Keenable API key'
+                    }
+                    className={inputClass}
+                  />
+                }
+              />
 
               {/* OpenAI Settings */}
               <div id="vault-openai" className="relative scroll-mt-24">

@@ -2,6 +2,12 @@
 
 This file tracks notable changes by version.
 
+## Unreleased
+
+- Keenable Search: recommendations can now use Keenable to look for extra titles on the web. Add an API key in Vault or in the setup wizard. If both Keenable and Google are on, Keenable is used, and run reports name the one that ran. It is off until you turn it on. Keenable logs your search queries, the results, your IP address and user agent, and its terms set no fixed retention period.
+- Google Search: Vault and the setup wizard now say that Google discontinues this API on 1 January 2027. Existing Google setups keep working until then. Choosing Google in the setup wizard now also turns it on; before, the key was saved but recommendations did not use it.
+- Netflix and Plex history import: fixed the Google Search Engine ID being read from the wrong setting, which left web search out of import recommendations.
+
 ## 1.7.11-beta-2
 
 - What's new since 1.7.10:

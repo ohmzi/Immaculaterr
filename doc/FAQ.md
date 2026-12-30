@@ -200,7 +200,7 @@ It does not download media by itself. It can optionally send missing titles to R
 
 ### What are the three main pages I need to understand?
 
-- Vault: connect services (Plex, Radarr/Sonarr/Seerr, TMDB, optional Google/OpenAI).
+- Vault: connect services (Plex, Radarr/Sonarr/Seerr, TMDB, optional Keenable/Google/OpenAI).
 - Command Center: tune how the app behaves (defaults and dials).
 - Task Manager: run jobs manually, and enable/disable Auto-Run.
 
@@ -698,9 +698,18 @@ Open in app: [Command Center -> Recommendations](/command-center#command-center-
 Recommendations is the part of Immaculaterr that decides how seed-based suggestions are built and what kind of release mix you get back.
 
 - TMDB is always the starting point for candidate titles.
-- If Google and/or OpenAI are enabled in Vault, they can widen discovery or refine the final list.
+- If Keenable, Google and/or OpenAI are enabled in Vault, they can widen discovery or refine the final list.
 - The current-vs-future release dial changes how much of the final mix leans toward titles you can watch now versus upcoming titles.
 - Task Manager still decides whether missing titles stay tracked, go directly to ARR, or route through Seerr.
+
+### Which web search should I use, Keenable or Google?
+
+Web search is optional. It looks for extra titles that TMDB did not suggest. Set it up in [Vault](/vault#vault-keenable).
+
+- Keenable needs only an API key. If both are on, Keenable is used.
+- Google discontinues its search API on 1 January 2027. Until then, an existing Google setup keeps working.
+- Keenable logs your search queries, the results, your IP address and user agent. Its terms set no fixed retention period. See [Keenable data and privacy](https://docs.keenable.ai/data-privacy).
+- If a search fails, the task still finishes without web results. Its report shows the search as skipped, and its log says why.
 
 ### What does "Plex-Triggered Auto-Run" mean?
 
@@ -750,7 +759,7 @@ Recommendation runs now use a richer TMDB-based ranking flow instead of simple h
 4. **Contextual weights** — the weights change by intent, so latest-watched and change-of-taste runs rank differently, including different released vs. upcoming balance.
 5. **Interleaving** — the final list mixes primary picks with wildcard titles so the set stays relevant while still surfacing surprises.
 
-If Google or OpenAI are enabled, they can still widen or curate the pool, but the core ranking now follows the flow above.
+If Keenable, Google or OpenAI are enabled, they can still widen or curate the pool, but the core ranking now follows the flow above.
 
 ### What does the ratio of future releases vs current releases do?
 
