@@ -2,7 +2,15 @@ import { BadRequestException } from '@nestjs/common';
 import { IntegrationsController } from '../../integrations/integrations.controller';
 
 type Scenario = {
-  id: 'plex' | 'radarr' | 'sonarr' | 'tmdb' | 'seerr' | 'google' | 'openai';
+  id:
+    | 'plex'
+    | 'radarr'
+    | 'sonarr'
+    | 'tmdb'
+    | 'seerr'
+    | 'google'
+    | 'keenable'
+    | 'openai';
   secretField: 'token' | 'apiKey';
   body: Record<string, unknown>;
   assertCalled: (
@@ -78,6 +86,18 @@ const scenarios: Scenario[] = [
     },
   },
   {
+    id: 'keenable',
+    secretField: 'apiKey',
+    body: {},
+    assertCalled: (deps, secret) => {
+      expect(deps.keenable.testConnection).toHaveBeenCalledWith({
+        apiKey: secret,
+        query: 'most anticipated upcoming movies',
+        numResults: 3,
+      });
+    },
+  },
+  {
     id: 'openai',
     secretField: 'apiKey',
     body: {},
@@ -142,6 +162,9 @@ function makeController() {
   const tmdb = { testConnection: jest.fn().mockResolvedValue({ ok: true }) };
   const google = { testConnection: jest.fn().mockResolvedValue({ ok: true }) };
   const openai = { testConnection: jest.fn().mockResolvedValue({ ok: true }) };
+  const keenable = {
+    testConnection: jest.fn().mockResolvedValue({ ok: true }),
+  };
   const seerr = {
     testConnection: jest.fn().mockResolvedValue({ ok: true }),
   };
@@ -161,6 +184,7 @@ function makeController() {
     seerr as never,
     {} as never,
     arrInstances as never,
+    keenable as never,
   );
 
   return {
@@ -171,6 +195,7 @@ function makeController() {
     sonarr,
     tmdb,
     google,
+    keenable,
     openai,
     seerr,
     arrInstances,

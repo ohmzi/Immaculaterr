@@ -42,6 +42,7 @@ import {
 import { SonarrService } from '../sonarr/sonarr.service';
 import { TmdbService } from '../tmdb/tmdb.service';
 import { ArrInstanceService } from '../arr-instances/arr-instance.service';
+import { KeenableService } from '../web-search/keenable.service';
 import {
   UpdatePlexLibrariesDto,
   UpdatePlexMonitoringUsersDto,
@@ -253,6 +254,7 @@ const SERVICE_SECRET_ID_BY_INTEGRATION: Record<string, ServiceSecretId> = {
   seerr: 'seerr',
   tautulli: 'tautulli',
   google: 'google',
+  keenable: 'keenable',
   openai: 'openai',
 };
 
@@ -288,6 +290,7 @@ export class IntegrationsController {
     private readonly seerr: SeerrService,
     private readonly tautulli: TautulliService,
     private readonly arrInstances: ArrInstanceService,
+    private readonly keenable: KeenableService,
   ) {}
 
   private asServiceSecretId(integrationId: string): ServiceSecretId | null {
@@ -1035,6 +1038,8 @@ export class IntegrationsController {
         return await this.testSavedTautulli(context);
       case 'google':
         return await this.testSavedGoogle(context);
+      case 'keenable':
+        return await this.testSavedKeenable(context);
       case 'openai':
         return await this.testSavedOpenAi(context);
       default:
@@ -1318,6 +1323,21 @@ export class IntegrationsController {
       apiKey,
       cseId,
       query: 'tautulli curated plex',
+      numResults: 3,
+    });
+    return { ok: true, result };
+  }
+
+  private async testSavedKeenable(
+    context: SavedIntegrationTestContext,
+  ): Promise<SavedIntegrationTestResult> {
+    const apiKey = await this.resolveSavedIntegrationSecret(
+      context,
+      'keenable',
+    );
+    const result = await this.keenable.testConnection({
+      apiKey,
+      query: 'most anticipated upcoming movies',
       numResults: 3,
     });
     return { ok: true, result };
