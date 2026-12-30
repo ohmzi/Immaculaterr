@@ -20,6 +20,12 @@ import {
   sortCollectionNamesByCuratedBaseOrder,
   type PinVisibilityProfile,
 } from './plex-collections.utils';
+import {
+  DEFAULT_PIN_POLICY,
+  applyPinPolicy,
+  isDefaultPinPolicy,
+  type PinPolicy,
+} from './plex-pinning.utils';
 
 type PinTarget = 'admin' | 'friends';
 type PreferredHubTarget = {
@@ -65,6 +71,7 @@ export class PlexCuratedCollectionsService {
     pinCollections?: boolean;
     pinTarget?: PinTarget;
     pinVisibilityProfile?: PinVisibilityProfile;
+    pinPolicy?: PinPolicy;
     collectionHubOrder?: string[];
     preferredHubTargets?: PreferredHubTarget[];
     libraryViewMode?: CollectionViewMode;
@@ -85,6 +92,7 @@ export class PlexCuratedCollectionsService {
       pinCollections = true,
       pinTarget = 'admin',
       pinVisibilityProfile = 'default',
+      pinPolicy = DEFAULT_PIN_POLICY,
       collectionHubOrder,
       preferredHubTargets = [],
       libraryViewMode = 'default',
@@ -894,6 +902,8 @@ export class PlexCuratedCollectionsService {
           pinTarget,
           primaryCollectionName: collectionName,
           primaryPinVisibilityProfile: pinVisibilityProfile,
+          pinPolicy,
+          plexUserId,
           collectionHubOrder:
             collectionHubOrder ??
             Array.from(CURATED_MOVIE_COLLECTION_HUB_ORDER),
@@ -1023,6 +1033,8 @@ export class PlexCuratedCollectionsService {
     pinTarget: PinTarget;
     primaryCollectionName: string;
     primaryPinVisibilityProfile: PinVisibilityProfile;
+    pinPolicy?: PinPolicy;
+    plexUserId?: string;
     collectionHubOrder: string[];
     preferredHubTargets?: PreferredHubTarget[];
   }): Promise<void> {
@@ -1035,6 +1047,8 @@ export class PlexCuratedCollectionsService {
       pinTarget,
       primaryCollectionName,
       primaryPinVisibilityProfile,
+      pinPolicy = DEFAULT_PIN_POLICY,
+      plexUserId = '',
       collectionHubOrder,
       preferredHubTargets = [],
     } = params;
@@ -1258,7 +1272,19 @@ export class PlexCuratedCollectionsService {
       if (resolved.missingCollections.length === 0) break;
     }
 
-    const targetMatches = resolved.targetMatches;
+    // Matching by type can land on another user's row. Their own rebuild applies
+    // their policy, so while one is set this rebuild must not change that row.
+    const belongsToRequestedUser = (target: TargetMatch): boolean => {
+      if (target.matchType !== 'base') return true;
+      const suffix = resolveRequestedUserSuffix(target.matchedCollectionName);
+      return (
+        Boolean(suffix) &&
+        suffix === resolveRequestedUserSuffix(target.requestedCollectionName)
+      );
+    };
+    const targetMatches = isDefaultPinPolicy(pinPolicy)
+      ? resolved.targetMatches
+      : resolved.targetMatches.filter(belongsToRequestedUser);
     const missingCollections = resolved.missingCollections;
     stats.found = targetMatches.length;
     stats.exact = resolved.exact;
@@ -1284,10 +1310,17 @@ export class PlexCuratedCollectionsService {
       missingCollections,
     });
 
+    const pinnedTargets: TargetMatch[] = [];
     for (const target of targetMatches) {
-      const targetVisibility = resolveTargetVisibility(
-        target.requestedCollectionName,
-      );
+      const targetVisibility = applyPinPolicy({
+        flags: resolveTargetVisibility(target.requestedCollectionName),
+        policy: pinPolicy,
+        plexUserId,
+        pinTarget,
+      });
+      if (Object.values(targetVisibility).some((flag) => flag > 0)) {
+        pinnedTargets.push(target);
+      }
       try {
         await this.plexServer.setCollectionHubVisibility({
           baseUrl,
@@ -1332,7 +1365,7 @@ export class PlexCuratedCollectionsService {
         return null;
       };
 
-      for (const target of targetMatches) {
+      for (const target of pinnedTargets) {
         try {
           const identifier = await resolveHubIdentifier(target.collectionKey);
 
