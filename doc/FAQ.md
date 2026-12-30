@@ -806,6 +806,12 @@ After setup, you can choose which movie/show libraries Immaculaterr is allowed t
 
 Open in app: [Command Center -> Collection Library View](/command-center#command-center-collection-library-view)
 
+### Can I keep other users' rows off Friends Home?
+
+Yes. In [Command Center - Plex User Monitoring](/command-center#command-center-plex-user-monitoring), turn off "Show shared users' rows on Friends Home", or pick the users whose rows should not be pinned.
+
+Plex shows one Friends Home to all friends; it can't be scoped per viewer. That is why friends can see each other's rows. Unpinned collections stay visible in the library to anyone with library access. Saving updates the rows you already have and never deletes or recreates a collection.
+
 ### Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?
 
 Yes. Choose a view in [Command Center - Collection Library View](/command-center#command-center-collection-library-view).
@@ -836,7 +842,7 @@ Per-viewer collections do two things: they keep each viewer's recommendations se
 
 - Each monitored viewer gets a separate dataset, so one person's watch habits do not change another person's suggestions.
 - Admin viewer rows are pinned to Library Recommended and Home.
-- Shared-user rows are pinned to Friends Home.
+- Shared-user rows are pinned to Library Recommended and Friends Home, unless you turn them off.
 - The row order stays consistent: Based on your recently watched, then Change of Taste, then Inspired by your Immaculate Taste.
 
 ## Immaculate Taste Profiles

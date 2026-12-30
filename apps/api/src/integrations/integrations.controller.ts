@@ -31,6 +31,8 @@ import {
   sanitizePlexUserIds,
 } from '../plex/plex-user-selection.utils';
 import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
+import { readPinPolicy } from '../plex/plex-pinning.utils';
+import type { CollectionSettingsScope } from '../jobs/apply-collection-settings.job';
 import { resolveCuratedCollectionBaseName } from '../plex/plex-collections.utils';
 import { JobsService } from '../jobs/jobs.service';
 import { truncateErrorMessage } from '../log.utils';
@@ -959,13 +961,7 @@ export class IntegrationsController {
 
     const userId = req.user.id;
     const { users, warning } = await this.resolvePlexMonitoringUsers(userId);
-    const knownIds = new Set(users.map((user) => user.id));
-    const unknownIds = selectedPlexUserIds.filter((id) => !knownIds.has(id));
-    if (unknownIds.length) {
-      throw new BadRequestException(
-        `Unknown Plex user ids: ${unknownIds.join(', ')}`,
-      );
-    }
+    this.assertKnownPlexUserIds(users, selectedPlexUserIds);
 
     const excludedPlexUserIds = buildExcludedPlexUserIdsFromSelected({
       users,
@@ -1006,7 +1002,11 @@ export class IntegrationsController {
     const { settings } = await this.settingsService.getInternalSettings(
       req.user.id,
     );
-    return { ok: true, libraryViewMode: readCollectionViewMode(settings) };
+    return {
+      ok: true,
+      libraryViewMode: readCollectionViewMode(settings),
+      ...readPinPolicy(settings),
+    };
   }
 
   @Put('plex/collection-settings')
@@ -1017,24 +1017,73 @@ export class IntegrationsController {
     const userId = req.user.id;
     const { settings } = await this.settingsService.getInternalSettings(userId);
     const savedMode = readCollectionViewMode(settings);
+    const savedPolicy = readPinPolicy(settings);
     const libraryViewMode = body.libraryViewMode ?? savedMode;
-    if (libraryViewMode === savedMode) {
-      return { ok: true, libraryViewMode, runId: null };
+    const sharedHomeRows = body.sharedHomeRows ?? savedPolicy.sharedHomeRows;
+    const excludedPlexUserIds = body.excludedPlexUserIds
+      ? sanitizePlexUserIds(body.excludedPlexUserIds)
+      : savedPolicy.excludedPlexUserIds;
+
+    const viewChanged = libraryViewMode !== savedMode;
+    const sharedRowsChanged = sharedHomeRows !== savedPolicy.sharedHomeRows;
+    const savedExcluded = new Set(savedPolicy.excludedPlexUserIds);
+    const addedUserIds = excludedPlexUserIds.filter(
+      (id) => !savedExcluded.has(id),
+    );
+    const excludedChanged =
+      addedUserIds.length > 0 ||
+      excludedPlexUserIds.length !== savedExcluded.size;
+    const pinningChanged = sharedRowsChanged || excludedChanged;
+    if (addedUserIds.length > 0) {
+      const { users } = await this.resolvePlexMonitoringUsers(userId);
+      this.assertKnownPlexUserIds(users, addedUserIds);
     }
 
-    await this.settingsService.updateSettings(userId, {
-      plex: { collections: { libraryViewMode } },
-    });
-    return {
+    const scope: CollectionSettingsScope[] = [
+      ...(viewChanged ? (['libraryView'] as const) : []),
+      ...(pinningChanged ? (['pinning'] as const) : []),
+    ];
+    const saved = {
       ok: true,
       libraryViewMode,
-      runId: await this.queueCollectionSettingsRun(userId),
+      sharedHomeRows,
+      excludedPlexUserIds,
     };
+    if (scope.length === 0) return { ...saved, runId: null };
+
+    await this.settingsService.updateSettings(userId, {
+      plex: {
+        ...(viewChanged ? { collections: { libraryViewMode } } : {}),
+        ...(pinningChanged
+          ? {
+              pinning: {
+                ...(sharedRowsChanged ? { sharedHomeRows } : {}),
+                ...(excludedChanged ? { excludedPlexUserIds } : {}),
+              },
+            }
+          : {}),
+      },
+    });
+    return {
+      ...saved,
+      runId: await this.queueCollectionSettingsRun(userId, scope),
+    };
+  }
+
+  private assertKnownPlexUserIds(users: Array<{ id: string }>, ids: string[]) {
+    const knownIds = new Set(users.map((user) => user.id));
+    const unknownIds = ids.filter((id) => !knownIds.has(id));
+    if (unknownIds.length) {
+      throw new BadRequestException(
+        `Unknown Plex user ids: ${unknownIds.join(', ')}`,
+      );
+    }
   }
 
   // The setting is already saved and also applies at the next rebuild, so a full queue is not an error.
   private async queueCollectionSettingsRun(
     userId: string,
+    scope: CollectionSettingsScope[],
   ): Promise<string | null> {
     try {
       const run = await this.jobsService.runJob({
@@ -1042,6 +1091,7 @@ export class IntegrationsController {
         trigger: 'manual',
         dryRun: false,
         userId,
+        input: { scope },
       });
       return run.id;
     } catch (err) {

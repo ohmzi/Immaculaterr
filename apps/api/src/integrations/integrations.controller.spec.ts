@@ -664,6 +664,7 @@ describe('IntegrationsController plex libraries', () => {
   });
 
   describe('/plex/collection-settings', () => {
+    const DEFAULT_PINNING = { sharedHomeRows: true, excludedPlexUserIds: [] };
     const request = { user: { id: 'u1' } } as never;
     const pipe = new ValidationPipe({
       whitelist: true,
@@ -676,11 +677,15 @@ describe('IntegrationsController plex libraries', () => {
         metatype: UpdatePlexCollectionSettingsDto,
       })) as UpdatePlexCollectionSettingsDto;
 
-    const setup = (libraryViewMode?: string) => {
+    const setup = (
+      libraryViewMode?: string,
+      pinning?: { sharedHomeRows?: boolean; excludedPlexUserIds?: string[] },
+    ) => {
       const context = makeController();
       const plex = {
         baseUrl: 'http://plex:32400',
         ...(libraryViewMode ? { collections: { libraryViewMode } } : {}),
+        ...(pinning ? { pinning } : {}),
       };
       context.settingsService.getInternalSettings.mockResolvedValue({
         settings: { plex },
@@ -691,6 +696,14 @@ describe('IntegrationsController plex libraries', () => {
           Promise.resolve({ plex: { ...plex, ...patch.plex } }),
       );
       context.jobsService.runJob.mockResolvedValue({ id: 'run-1' });
+      context.plexServer.getMachineIdentifier.mockResolvedValue('machine-1');
+      context.plexUsers.ensureAdminPlexUser.mockResolvedValue({
+        id: 'plex-admin',
+        plexAccountId: 1,
+        plexAccountTitle: 'Admin',
+        isAdmin: true,
+      });
+      context.plex.listSharedUsersForServer.mockResolvedValue([]);
       return context;
     };
 
@@ -698,7 +711,7 @@ describe('IntegrationsController plex libraries', () => {
       const { controller } = setup();
 
       await expect(controller.plexCollectionSettings(request)).resolves.toEqual(
-        { ok: true, libraryViewMode: 'default' },
+        { ok: true, libraryViewMode: 'default', ...DEFAULT_PINNING },
       );
     });
 
@@ -718,10 +731,12 @@ describe('IntegrationsController plex libraries', () => {
         trigger: 'manual',
         dryRun: false,
         userId: 'u1',
+        input: { scope: ['libraryView'] },
       });
       expect(result).toEqual({
         ok: true,
         libraryViewMode: 'hideItems',
+        ...DEFAULT_PINNING,
         runId: 'run-1',
       });
     });
@@ -743,8 +758,116 @@ describe('IntegrationsController plex libraries', () => {
       expect(result).toEqual({
         ok: true,
         libraryViewMode: 'hideItems',
+        ...DEFAULT_PINNING,
         runId: null,
       });
+    });
+
+    it('PUT saves only the pinning choice that was sent', async () => {
+      const { controller, settingsService, jobsService } = setup('hideItems', {
+        excludedPlexUserIds: ['plex-admin'],
+      });
+
+      const result = await controller.savePlexCollectionSettings(
+        request,
+        await toBody({ sharedHomeRows: false }),
+      );
+
+      expect(settingsService.updateSettings).toHaveBeenCalledWith('u1', {
+        plex: { pinning: { sharedHomeRows: false } },
+      });
+      expect(jobsService.runJob).toHaveBeenCalledWith(
+        expect.objectContaining({ input: { scope: ['pinning'] } }),
+      );
+      expect(result).toEqual({
+        ok: true,
+        libraryViewMode: 'hideItems',
+        sharedHomeRows: false,
+        excludedPlexUserIds: ['plex-admin'],
+        runId: 'run-1',
+      });
+    });
+
+    it('PUT queues one run for everything that changed', async () => {
+      const { controller, settingsService, jobsService } = setup();
+
+      await controller.savePlexCollectionSettings(
+        request,
+        await toBody({
+          libraryViewMode: 'showBoth',
+          excludedPlexUserIds: ['plex-admin'],
+        }),
+      );
+
+      expect(settingsService.updateSettings).toHaveBeenCalledWith('u1', {
+        plex: {
+          collections: { libraryViewMode: 'showBoth' },
+          pinning: { excludedPlexUserIds: ['plex-admin'] },
+        },
+      });
+      expect(jobsService.runJob).toHaveBeenCalledTimes(1);
+      expect(jobsService.runJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: { scope: ['libraryView', 'pinning'] },
+        }),
+      );
+    });
+
+    it.each([
+      ['the same values in another order', ['b', 'a']],
+      ['duplicates', ['a', 'b', 'a']],
+    ])('PUT with %s queues nothing', async (_label, excludedPlexUserIds) => {
+      const { controller, settingsService, jobsService } = setup(undefined, {
+        sharedHomeRows: false,
+        excludedPlexUserIds: ['a', 'b'],
+      });
+
+      await controller.savePlexCollectionSettings(
+        request,
+        await toBody({ sharedHomeRows: false, excludedPlexUserIds }),
+      );
+
+      expect(settingsService.updateSettings).not.toHaveBeenCalled();
+      expect(jobsService.runJob).not.toHaveBeenCalled();
+    });
+
+    it('PUT rejects unknown user ids and saves nothing', async () => {
+      const { controller, settingsService, jobsService } = setup();
+
+      await expect(
+        controller.savePlexCollectionSettings(
+          request,
+          await toBody({
+            sharedHomeRows: false,
+            excludedPlexUserIds: ['missing'],
+          }),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(settingsService.updateSettings).not.toHaveBeenCalled();
+      expect(jobsService.runJob).not.toHaveBeenCalled();
+    });
+
+    it('PUT keeps accepting a saved user who has left Plex', async () => {
+      const { controller, settingsService } = setup(undefined, {
+        excludedPlexUserIds: ['gone'],
+      });
+
+      await controller.savePlexCollectionSettings(
+        request,
+        await toBody({ excludedPlexUserIds: ['gone', 'plex-admin'] }),
+      );
+
+      expect(settingsService.updateSettings).toHaveBeenCalledWith('u1', {
+        plex: { pinning: { excludedPlexUserIds: ['gone', 'plex-admin'] } },
+      });
+    });
+
+    it.each([
+      [{ sharedHomeRows: 'no' }],
+      [{ excludedPlexUserIds: 'plex-admin' }],
+      [{ excludedPlexUserIds: [5] }],
+    ])('refuses the malformed body %j', async (value) => {
+      await expect(toBody(value)).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('PUT keeps the saved mode when the job cannot be queued', async () => {
@@ -759,6 +882,7 @@ describe('IntegrationsController plex libraries', () => {
       ).resolves.toEqual({
         ok: true,
         libraryViewMode: 'showBoth',
+        ...DEFAULT_PINNING,
         runId: null,
       });
     });

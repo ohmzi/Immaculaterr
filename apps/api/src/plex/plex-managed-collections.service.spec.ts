@@ -78,6 +78,7 @@ describe('PlexManagedCollectionsService', () => {
         librarySectionKey: '1',
         mediaType: 'movie',
         plexUserId: 'alice-1',
+        ownerIsAdmin: false,
       },
       {
         ratingKey: '11',
@@ -85,6 +86,7 @@ describe('PlexManagedCollectionsService', () => {
         librarySectionKey: '1',
         mediaType: 'movie',
         plexUserId: 'admin-1',
+        ownerIsAdmin: true,
       },
       {
         ratingKey: '12',
@@ -92,6 +94,7 @@ describe('PlexManagedCollectionsService', () => {
         librarySectionKey: '1',
         mediaType: 'movie',
         plexUserId: 'admin-1',
+        ownerIsAdmin: true,
       },
       {
         ratingKey: '20',
@@ -99,6 +102,7 @@ describe('PlexManagedCollectionsService', () => {
         librarySectionKey: '2',
         mediaType: 'tv',
         plexUserId: 'alice-1',
+        ownerIsAdmin: false,
       },
     ]);
   });

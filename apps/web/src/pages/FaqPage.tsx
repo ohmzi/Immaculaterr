@@ -2004,6 +2004,38 @@ export const FaqPage = () => {
           ),
         },
         {
+          id: 'friends-home-pinning',
+          question: "Can I keep other users' rows off Friends Home?",
+          answer: (
+            <>
+              <p>
+                Yes. In{' '}
+                <Link
+                  to="/command-center#command-center-plex-user-monitoring"
+                  className={faqLinkClass}
+                >
+                  Command Center - Plex User Monitoring
+                </Link>
+                , turn off &ldquo;Show shared users&apos; rows on Friends Home&rdquo;, or pick the
+                users whose rows should not be pinned.
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>
+                  Plex shows one Friends Home to all friends; it can&apos;t be scoped per viewer. That
+                  is why friends can see each other&apos;s rows.
+                </li>
+                <li>
+                  Unpinned collections stay visible in the library to anyone with library access.
+                </li>
+                <li>
+                  Saving updates the rows you already have. It never deletes or recreates a
+                  collection.
+                </li>
+              </ul>
+            </>
+          ),
+        },
+        {
           id: 'collections-viewer-pinning',
           question: 'How do per-viewer collections and Plex pin locations work?',
           answer: (
@@ -2018,7 +2050,10 @@ export const FaqPage = () => {
                   change another person&apos;s suggestions.
                 </li>
                 <li>Admin viewer rows are pinned to Library Recommended and Home.</li>
-                <li>Shared-user rows are pinned to Friends Home.</li>
+                <li>
+                  Shared-user rows are pinned to Library Recommended and Friends Home, unless you turn
+                  them off.
+                </li>
                 <li>
                   The row order stays consistent: Based on your recently watched, then Change of
                   Taste, then Inspired by your Immaculate Taste.

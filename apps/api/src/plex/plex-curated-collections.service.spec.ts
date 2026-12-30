@@ -2,6 +2,7 @@ import type { CollectionViewMode } from './plex-collection-view.utils';
 import { basename } from 'node:path';
 import { CollectionArtworkService } from './collection-artwork.service';
 import { PlexCuratedCollectionsService } from './plex-curated-collections.service';
+import type { PinPolicy } from './plex-pinning.utils';
 import type { PlexServerService } from './plex-server.service';
 
 type SetCollectionHubVisibilityParams = Parameters<
@@ -31,6 +32,8 @@ type PinCuratedCollectionHubsParams = {
   pinTarget: 'admin' | 'friends';
   primaryCollectionName?: string;
   pinVisibilityProfile?: 'default' | 'home_only' | 'shared_home_only';
+  pinPolicy?: PinPolicy;
+  plexUserId?: string;
   collectionHubOrder: string[];
   preferredHubTargets?: Array<{
     collectionName: string;
@@ -533,6 +536,216 @@ describe('PlexCuratedCollectionsService hub pinning', () => {
       identifier: 'hub-63',
       after: null,
     });
+  });
+});
+
+describe('PlexCuratedCollectionsService pin policy', () => {
+  const ALLOW_ALL: PinPolicy = {
+    sharedHomeRows: true,
+    excludedPlexUserIds: [],
+  };
+  const SHARED_ROWS_OFF: PinPolicy = { ...ALLOW_ALL, sharedHomeRows: false };
+  const ALICE_EXCLUDED: PinPolicy = {
+    ...ALLOW_ALL,
+    excludedPlexUserIds: ['alice-id'],
+  };
+  const HIDDEN = {
+    promotedToRecommended: 0,
+    promotedToOwnHome: 0,
+    promotedToSharedHome: 0,
+  };
+
+  async function pin(params: {
+    collections: Array<{ ratingKey: string; title: string }>;
+    collectionHubOrder: string[];
+    pinTarget: 'admin' | 'friends';
+    pinPolicy?: PinPolicy;
+    plexUserId?: string;
+  }) {
+    const plexServer = {
+      listCollectionsForSectionKey: jest.fn(() =>
+        Promise.resolve(params.collections),
+      ),
+      setCollectionHubVisibility: jest.fn<
+        Promise<undefined>,
+        [SetCollectionHubVisibilityParams]
+      >(() => Promise.resolve(undefined)),
+      getCollectionHubIdentifier: jest.fn(
+        (args: { collectionRatingKey: string }) =>
+          Promise.resolve(`hub-${args.collectionRatingKey}`),
+      ),
+      moveHubRow: jest.fn<Promise<undefined>, [MoveHubRowParams]>(() =>
+        Promise.resolve(undefined),
+      ),
+    };
+    const service = new PlexCuratedCollectionsService(
+      plexServer as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[0],
+      createCollectionArtworkStub() as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[1],
+    );
+    await callPinCuratedCollectionHubs(service, {
+      ctx: createTestCtx(),
+      baseUrl: 'http://plex.local:32400',
+      token: 'token',
+      librarySectionKey: '1',
+      mediaType: 'movie',
+      pinTarget: params.pinTarget,
+      collectionHubOrder: params.collectionHubOrder,
+      plexUserId: params.plexUserId ?? 'alice-id',
+      ...(params.pinPolicy ? { pinPolicy: params.pinPolicy } : {}),
+    });
+    return {
+      flags: Object.fromEntries(
+        plexServer.setCollectionHubVisibility.mock.calls.map(([call]) => [
+          call.collectionRatingKey,
+          {
+            promotedToRecommended: call.promotedToRecommended,
+            promotedToOwnHome: call.promotedToOwnHome,
+            promotedToSharedHome: call.promotedToSharedHome,
+          },
+        ]),
+      ),
+      moved: plexServer.moveHubRow.mock.calls.map(([call]) => call.identifier),
+    };
+  }
+
+  const ALICE_TASTE = 'Change of Movie Taste (Alice)';
+  const ALICE_FRESH = 'Fresh Out Of The Oven (Alice)';
+  const aliceRows = {
+    collections: [
+      { ratingKey: '1', title: ALICE_TASTE },
+      { ratingKey: '2', title: ALICE_FRESH },
+    ],
+    collectionHubOrder: [ALICE_TASTE, ALICE_FRESH],
+  };
+
+  it('unpins shared rows, Fresh Out included, when shared rows are off', async () => {
+    const { flags, moved } = await pin({
+      ...aliceRows,
+      pinTarget: 'friends',
+      pinPolicy: SHARED_ROWS_OFF,
+    });
+
+    expect(flags).toEqual({ '1': HIDDEN, '2': HIDDEN });
+    expect(moved).toEqual([]);
+  });
+
+  it('keeps admin rows pinned when shared rows are off', async () => {
+    const { flags, moved } = await pin({
+      ...aliceRows,
+      pinTarget: 'admin',
+      pinPolicy: SHARED_ROWS_OFF,
+    });
+
+    expect(flags).toEqual({
+      '1': {
+        promotedToRecommended: 1,
+        promotedToOwnHome: 1,
+        promotedToSharedHome: 0,
+      },
+      '2': {
+        promotedToRecommended: 0,
+        promotedToOwnHome: 1,
+        promotedToSharedHome: 0,
+      },
+    });
+    expect(moved).toHaveLength(2);
+  });
+
+  it('unpins the rows of an excluded user only', async () => {
+    const excluded = await pin({
+      ...aliceRows,
+      pinTarget: 'friends',
+      pinPolicy: ALICE_EXCLUDED,
+    });
+    const other = await pin({
+      ...aliceRows,
+      pinTarget: 'friends',
+      pinPolicy: ALICE_EXCLUDED,
+      plexUserId: 'bob-id',
+    });
+
+    expect(excluded.flags).toEqual({ '1': HIDDEN, '2': HIDDEN });
+    expect(other.flags['1']).toMatchObject({ promotedToSharedHome: 1 });
+  });
+
+  it('leaves the row of another user alone while a policy is set', async () => {
+    const request = {
+      collections: [{ ratingKey: '9', title: 'Change of Movie Taste (Bob)' }],
+      collectionHubOrder: [ALICE_TASTE],
+      pinTarget: 'friends' as const,
+    };
+
+    const restricted = await pin({ ...request, pinPolicy: ALICE_EXCLUDED });
+    const unrestricted = await pin({ ...request, pinPolicy: ALLOW_ALL });
+
+    expect(restricted).toEqual({ flags: {}, moved: [] });
+    expect(unrestricted.flags['9']).toMatchObject({ promotedToSharedHome: 1 });
+  });
+
+  it('applies the policy when a rebuild pins its collection', async () => {
+    const setCollectionHubVisibility = jest.fn(() =>
+      Promise.resolve(undefined),
+    );
+    const plexServer = {
+      listCollectionsForSectionKey: jest.fn(() => Promise.resolve([])),
+      findCollectionRatingKey: jest.fn(() => Promise.resolve(null)),
+      createCollection: jest.fn(() => Promise.resolve('new-1')),
+      getCollectionItems: jest.fn(() =>
+        Promise.resolve([{ ratingKey: '7', title: 'Alien' }]),
+      ),
+      addItemToCollection: jest.fn(() => Promise.resolve(undefined)),
+      setCollectionSort: jest.fn(() => Promise.resolve(undefined)),
+      moveCollectionItem: jest.fn(() => Promise.resolve(undefined)),
+      setCollectionHubVisibility,
+      getCollectionHubIdentifier: jest.fn(() => Promise.resolve('hub-new-1')),
+      moveHubRow: jest.fn(() => Promise.resolve(undefined)),
+    };
+    const service = new PlexCuratedCollectionsService(
+      plexServer as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[0],
+      createCollectionArtworkStub() as unknown as ConstructorParameters<
+        typeof PlexCuratedCollectionsService
+      >[1],
+    );
+
+    await service.rebuildMovieCollection({
+      ctx: createTestCtx() as unknown as Parameters<
+        PlexCuratedCollectionsService['rebuildMovieCollection']
+      >[0]['ctx'],
+      baseUrl: 'http://plex.local:32400',
+      token: 'token',
+      machineIdentifier: 'machine-1',
+      movieSectionKey: '1',
+      collectionName: ALICE_TASTE,
+      collectionHubOrder: [ALICE_TASTE],
+      desiredItems: [
+        { ratingKey: '7', title: 'Alien' },
+        { ratingKey: '8', title: 'Heat' },
+      ],
+      pinTarget: 'friends',
+      plexUserId: 'alice-id',
+      pinPolicy: ALICE_EXCLUDED,
+    });
+
+    expect(setCollectionHubVisibility).toHaveBeenCalledWith(
+      expect.objectContaining({ collectionRatingKey: 'new-1', ...HIDDEN }),
+    );
+  });
+
+  it('still recognises a renamed row of the same user', async () => {
+    const { flags } = await pin({
+      collections: [{ ratingKey: '5', title: 'Change of Taste (Alice)' }],
+      collectionHubOrder: [ALICE_TASTE],
+      pinTarget: 'friends',
+      pinPolicy: ALICE_EXCLUDED,
+    });
+
+    expect(flags).toEqual({ '5': HIDDEN });
   });
 });
 

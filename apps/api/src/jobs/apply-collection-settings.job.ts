@@ -5,12 +5,35 @@ import {
   toPlexCollectionMode,
   type CollectionViewMode,
 } from '../plex/plex-collection-view.utils';
+import { resolveCuratedCollectionPinVisibility } from '../plex/plex-collections.utils';
 import { resolvePlexLibrarySelection } from '../plex/plex-library-selection.utils';
-import { PlexManagedCollectionsService } from '../plex/plex-managed-collections.service';
+import {
+  PlexManagedCollectionsService,
+  type ManagedPlexCollection,
+} from '../plex/plex-managed-collections.service';
+import {
+  applyPinPolicy,
+  defaultPinFlags,
+  isDefaultPinPolicy,
+  readPinPolicy,
+  type PinPolicy,
+} from '../plex/plex-pinning.utils';
 import { PlexServerService } from '../plex/plex-server.service';
 import { SettingsService } from '../settings/settings.service';
 import { issue, metricRow, type JobReportV1 } from './job-report-v1';
 import type { JobContext, JobRunResult, JsonObject } from './jobs.types';
+
+export type CollectionSettingsScope = 'libraryView' | 'pinning';
+
+type ScopeResult = {
+  id: CollectionSettingsScope;
+  title: string;
+  taskTitle: string;
+  settingLabel: string;
+  settingValue: string;
+  updated: number;
+  failed: number;
+};
 
 const VIEW_MODE_LABELS: Record<CollectionViewMode, string> = {
   default: 'Default (Plex library setting)',
@@ -30,6 +53,40 @@ function pickString(obj: Record<string, unknown>, path: string): string {
     cur = cur[part];
   }
   return typeof cur === 'string' ? cur.trim() : '';
+}
+
+function readScopes(input: JsonObject | undefined): CollectionSettingsScope[] {
+  const raw = input?.['scope'];
+  if (!Array.isArray(raw)) return ['libraryView'];
+  return (['libraryView', 'pinning'] as const).filter((scope) =>
+    raw.includes(scope),
+  );
+}
+
+function describePinPolicy(policy: PinPolicy): string {
+  if (isDefaultPinPolicy(policy)) return 'Everyone';
+  const excluded = policy.excludedPlexUserIds.length;
+  return [
+    policy.sharedHomeRows ? '' : 'shared users off',
+    excluded > 0 ? `${excluded} user(s) excluded` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function resolvePinFlags(collection: ManagedPlexCollection, policy: PinPolicy) {
+  const pinTarget = collection.ownerIsAdmin ? 'admin' : 'friends';
+  const profile = resolveCuratedCollectionPinVisibility({
+    collectionName: collection.title,
+    mediaType: collection.mediaType,
+    pinTarget,
+  });
+  return applyPinPolicy({
+    flags: defaultPinFlags(profile ?? 'default', pinTarget),
+    policy,
+    plexUserId: collection.plexUserId,
+    pinTarget,
+  });
 }
 
 /**
@@ -59,6 +116,8 @@ export class ApplyCollectionSettingsJob {
 
     const viewMode = readCollectionViewMode(settings);
     const mode = toPlexCollectionMode(viewMode);
+    const pinPolicy = readPinPolicy(settings);
+    const scopes = readScopes(ctx.input);
 
     const sections = await this.plexServer.getSections({ baseUrl, token });
     const selection = resolvePlexLibrarySelection({ settings, sections });
@@ -71,75 +130,135 @@ export class ApplyCollectionSettingsJob {
         .map(({ key, type }) => ({ key, type })),
     });
 
-    let updated = 0;
-    let failed = 0;
-    if (!ctx.dryRun) {
-      for (const collection of collections) {
-        try {
-          await this.plexServer.setCollectionMode({
-            baseUrl,
-            token,
-            collectionRatingKey: collection.ratingKey,
-            mode,
-          });
-          updated += 1;
-        } catch (err) {
-          failed += 1;
-          await ctx.warn(
+    const results: ScopeResult[] = [];
+    if (scopes.includes('libraryView')) {
+      results.push({
+        id: 'libraryView',
+        title: 'Collection library view',
+        taskTitle: 'Set how collections appear in the library',
+        settingLabel: 'Library view',
+        settingValue: VIEW_MODE_LABELS[viewMode],
+        ...(await this.applyToEach({
+          ctx,
+          collections,
+          failureMessage:
             'applyCollectionSettings: failed to set library view mode (continuing)',
-            {
-              collectionName: collection.title,
-              ratingKey: collection.ratingKey,
-              error: truncateErrorMessage(err),
-            },
-          );
-        }
-      }
+          apply: (collection) =>
+            this.plexServer.setCollectionMode({
+              baseUrl,
+              token,
+              collectionRatingKey: collection.ratingKey,
+              mode,
+            }),
+        })),
+      });
+    }
+    if (scopes.includes('pinning')) {
+      results.push({
+        id: 'pinning',
+        title: 'Pinned rows',
+        taskTitle: 'Set which collections are pinned',
+        settingLabel: 'Pinned rows',
+        settingValue: describePinPolicy(pinPolicy),
+        ...(await this.applyToEach({
+          ctx,
+          collections,
+          failureMessage:
+            'applyCollectionSettings: failed to set pinned rows (continuing)',
+          apply: (collection) =>
+            this.plexServer.setCollectionHubVisibility({
+              baseUrl,
+              token,
+              librarySectionKey: collection.librarySectionKey,
+              collectionRatingKey: collection.ratingKey,
+              ...resolvePinFlags(collection, pinPolicy),
+            }),
+        })),
+      });
     }
 
     const verb = ctx.dryRun ? 'Would update' : 'Updated';
-    const changed = ctx.dryRun ? collections.length : updated;
-    const allFailed = failed > 0 && updated === 0;
+    const countChanged = (result: ScopeResult) =>
+      ctx.dryRun ? collections.length : result.updated;
+    const allFailed = (result: ScopeResult) =>
+      result.failed > 0 && result.updated === 0;
+    const countsByScope = Object.fromEntries(
+      results.map(({ id, updated, failed }) => [id, { updated, failed }]),
+    );
     const report: JobReportV1 = {
       template: 'jobReportV1',
       version: 1,
       jobId: ctx.jobId,
       dryRun: ctx.dryRun,
       trigger: ctx.trigger,
-      headline: `${verb} ${changed} collection(s) to: ${VIEW_MODE_LABELS[viewMode]}`,
-      sections: [
-        {
-          id: 'result',
-          title: 'Collection library view',
-          rows: [
-            metricRow({ label: verb, end: changed, unit: 'collections' }),
-            metricRow({ label: 'Failed', end: failed, unit: 'collections' }),
-          ],
-        },
-      ],
-      tasks: [
-        {
-          id: 'library_view',
-          title: 'Set how collections appear in the library',
-          status: allFailed ? 'failed' : 'success',
-          facts: [
-            { label: 'Library view', value: VIEW_MODE_LABELS[viewMode] },
-            { label: verb, value: `${changed} collection(s)` },
-            { label: 'Failed', value: `${failed} collection(s)` },
-          ],
-        },
-      ],
-      issues:
-        failed > 0
-          ? [
-              issue(
-                allFailed ? 'error' : 'warn',
-                `${failed} collection(s) could not be updated. See the logs for details.`,
-              ),
-            ]
-          : [],
-      raw: { libraryViewMode: viewMode, updated, failed },
+      headline: results
+        .map(
+          (result) =>
+            `${verb} ${countChanged(result)} collection(s) to: ${result.settingValue}`,
+        )
+        .join('. '),
+      sections: results.map((result) => ({
+        id: result.id,
+        title: result.title,
+        rows: [
+          metricRow({
+            label: verb,
+            end: countChanged(result),
+            unit: 'collections',
+          }),
+          metricRow({
+            label: 'Failed',
+            end: result.failed,
+            unit: 'collections',
+          }),
+        ],
+      })),
+      tasks: results.map((result) => ({
+        id: result.id,
+        title: result.taskTitle,
+        status: allFailed(result) ? 'failed' : 'success',
+        facts: [
+          { label: result.settingLabel, value: result.settingValue },
+          { label: verb, value: `${countChanged(result)} collection(s)` },
+          { label: 'Failed', value: `${result.failed} collection(s)` },
+        ],
+      })),
+      issues: results
+        .filter((result) => result.failed > 0)
+        .map((result) =>
+          issue(
+            allFailed(result) ? 'error' : 'warn',
+            `${result.title}: ${result.failed} collection(s) could not be updated. See the logs for details.`,
+          ),
+        ),
+      raw: { libraryViewMode: viewMode, ...countsByScope },
     };
     return { summary: report as unknown as JsonObject };
+  }
+
+  private async applyToEach(params: {
+    ctx: JobContext;
+    collections: ManagedPlexCollection[];
+    failureMessage: string;
+    apply: (collection: ManagedPlexCollection) => Promise<void>;
+  }): Promise<{ updated: number; failed: number }> {
+    const { ctx, collections, failureMessage, apply } = params;
+    let updated = 0;
+    let failed = 0;
+    if (ctx.dryRun) return { updated, failed };
+    for (const collection of collections) {
+      try {
+        await apply(collection);
+        updated += 1;
+      } catch (err) {
+        failed += 1;
+        await ctx.warn(failureMessage, {
+          collectionName: collection.title,
+          ratingKey: collection.ratingKey,
+          error: truncateErrorMessage(err),
+        });
+      }
+    }
+    return { updated, failed };
   }
 }

@@ -25,7 +25,10 @@ export type ManagedPlexCollection = {
   librarySectionKey: string;
   mediaType: ManagedMediaType;
   plexUserId: string;
+  ownerIsAdmin: boolean;
 };
+
+type CollectionOwner = { id: string; isAdmin: boolean };
 
 function pickProfileBaseName(
   names: ProfileBaseNames,
@@ -64,16 +67,17 @@ export class PlexManagedCollectionsService {
         take: COLLECTION_LOOKUP_TAKE,
       });
       for (const collection of collections) {
-        const plexUserId = ownerByTitle[mediaType].get(
+        const owner = ownerByTitle[mediaType].get(
           normalizeCollectionTitle(collection.title),
         );
-        if (!plexUserId) continue;
+        if (!owner) continue;
         managed.push({
           ratingKey: collection.ratingKey,
           title: collection.title,
           librarySectionKey: section.key,
           mediaType,
-          plexUserId,
+          plexUserId: owner.id,
+          ownerIsAdmin: owner.isAdmin,
         });
       }
     }
@@ -81,7 +85,7 @@ export class PlexManagedCollectionsService {
   }
 
   private async buildOwnerByTitle(): Promise<
-    Record<ManagedMediaType, Map<string, string>>
+    Record<ManagedMediaType, Map<string, CollectionOwner>>
   > {
     const distinctCollectionNames = {
       distinct: ['collectionName' as const],
@@ -123,12 +127,12 @@ export class PlexManagedCollectionsService {
     const build = (
       mediaType: ManagedMediaType,
       knownBaseNames: readonly string[],
-    ): Map<string, string> => {
-      const ownerByTitle = new Map<string, string>();
-      const addOwner = (title: string, plexUserId: string) => {
+    ): Map<string, CollectionOwner> => {
+      const ownerByTitle = new Map<string, CollectionOwner>();
+      const addOwner = (title: string, { id, isAdmin }: CollectionOwner) => {
         const key = normalizeCollectionTitle(title);
-        if (key && plexUserId && !ownerByTitle.has(key)) {
-          ownerByTitle.set(key, plexUserId);
+        if (key && !ownerByTitle.has(key)) {
+          ownerByTitle.set(key, { id, isAdmin });
         }
       };
 
@@ -144,7 +148,7 @@ export class PlexManagedCollectionsService {
         if (!owner) return;
         addOwner(
           buildImmaculateCollectionName(baseName, owner.plexAccountTitle),
-          owner.id,
+          owner,
         );
       };
       for (const profile of profiles) {
@@ -160,7 +164,7 @@ export class PlexManagedCollectionsService {
         for (const baseName of baseNames) {
           addOwner(
             buildUserCollectionName(baseName, user.plexAccountTitle),
-            user.id,
+            user,
           );
         }
       }

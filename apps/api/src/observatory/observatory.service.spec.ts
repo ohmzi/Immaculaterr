@@ -68,3 +68,64 @@ describe('ObservatoryService library selection guard', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('ObservatoryService pin policy', () => {
+  const library = () => ({
+    findMany: jest.fn(() => Promise.resolve([])),
+    deleteMany: jest.fn(() => Promise.resolve({ count: 0 })),
+  });
+
+  it.each(['applyMovies', 'applyTv'] as const)(
+    '%s passes the user and the saved pin policy to the rebuild',
+    async (method) => {
+      const rebuildMovieCollection = jest.fn(() => Promise.resolve({}));
+      const service = Object.assign(
+        Object.create(ObservatoryService.prototype) as object,
+        {
+          prisma: {
+            immaculateTasteMovieLibrary: library(),
+            immaculateTasteShowLibrary: library(),
+          },
+          plexServer: {
+            listMoviesWithTmdbIdsForSectionKey: jest.fn(() =>
+              Promise.resolve([]),
+            ),
+            listShowsWithTvdbIdsForSectionKey: jest.fn(() =>
+              Promise.resolve([]),
+            ),
+          },
+          immaculateMovies: {
+            getActiveMovies: jest.fn(() => Promise.resolve([])),
+          },
+          immaculateTv: { getActiveShows: jest.fn(() => Promise.resolve([])) },
+          plexCurated: { rebuildMovieCollection },
+        },
+      ) as unknown as Record<
+        typeof method,
+        (params: Record<string, unknown>) => Promise<unknown>
+      >;
+
+      await service[method]({
+        ctx: {},
+        settings: { plex: { pinning: { excludedPlexUserIds: ['bob-id'] } } },
+        secrets: {},
+        plexBaseUrl: 'http://plex.local:32400',
+        plexToken: 'token',
+        machineIdentifier: 'machine-1',
+        plexUserId: 'bob-id',
+        plexUserTitle: 'Bob',
+        pinTarget: 'friends',
+        librarySectionKey: '1',
+        approvalRequired: false,
+        seerrModeSelected: false,
+      });
+
+      expect(rebuildMovieCollection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plexUserId: 'bob-id',
+          pinPolicy: { sharedHomeRows: true, excludedPlexUserIds: ['bob-id'] },
+        }),
+      );
+    },
+  );
+});

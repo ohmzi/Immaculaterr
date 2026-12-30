@@ -1,3 +1,4 @@
+import type { PinPolicy } from '../plex/plex-pinning.utils';
 import {
   buildFreshOutMovieCollectionHubOrder,
   buildFreshOutShowCollectionHubOrder,
@@ -883,6 +884,7 @@ describe('CollectionResyncUpgradeJob', () => {
           plexToken: string;
           machineIdentifier: string;
           watchedLimit: number;
+          pinPolicy: PinPolicy;
         }) => Promise<Record<string, unknown>>;
       }
     ).recreateCollectionsSequentially.bind(job);
@@ -938,6 +940,7 @@ describe('CollectionResyncUpgradeJob', () => {
       plexToken: 'token',
       machineIdentifier: 'machine-1',
       watchedLimit: 15,
+      pinPolicy: { sharedHomeRows: false, excludedPlexUserIds: [] },
     });
 
     expect(plexCurated.rebuildMovieCollection).toHaveBeenCalledWith(
@@ -945,6 +948,8 @@ describe('CollectionResyncUpgradeJob', () => {
         collectionName: `${IMMACULATE_TASTE_MOVIES_COLLECTION_BASE_NAME} (Alice)`,
         pinCollections: true,
         pinTarget: 'friends',
+        plexUserId: 'u-3',
+        pinPolicy: { sharedHomeRows: false, excludedPlexUserIds: [] },
         collectionHubOrder: buildUserCollectionHubOrder(
           CURATED_MOVIE_COLLECTION_HUB_ORDER,
           'Alice',
