@@ -20,6 +20,7 @@ export const SERVICE_SECRET_IDS = [
   'seerr',
   'tautulli',
   'google',
+  'keenable',
   'openai',
 ] as const;
 
@@ -36,6 +37,7 @@ const SERVICE_SECRET_PATHS: Record<ServiceSecretId, readonly string[]> = {
   seerr: ['seerr.apiKey', 'seerrApiKey'],
   tautulli: ['tautulli.apiKey', 'tautulliApiKey'],
   google: ['google.apiKey', 'googleApiKey'],
+  keenable: ['keenable.apiKey'],
   openai: ['openai.apiKey', 'openAiApiKey'],
 };
 
