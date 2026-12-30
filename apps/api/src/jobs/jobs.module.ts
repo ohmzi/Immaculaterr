@@ -39,6 +39,7 @@ import { CuttingRoomPruneJob } from './cutting-room-prune.job';
 import { CuttingRoomWantedPruneJob } from './cutting-room-wanted-prune.job';
 import { CuttingRoomDuplicatesJob } from './cutting-room-duplicates.job';
 import { CuttingRoomLargeFilesJob } from './cutting-room-large-files.job';
+import { ApplyCollectionSettingsJob } from './apply-collection-settings.job';
 import { CuttingRoomModule } from '../cutting-room/cutting-room.module';
 import { ImportModule } from '../import/import.module';
 import { AuthModule } from '../auth/auth.module';
@@ -89,6 +90,7 @@ import { AuthModule } from '../auth/auth.module';
     CuttingRoomWantedPruneJob,
     CuttingRoomDuplicatesJob,
     CuttingRoomLargeFilesJob,
+    ApplyCollectionSettingsJob,
     CollectionResyncUpgradeService,
   ],
   exports: [JobsService],

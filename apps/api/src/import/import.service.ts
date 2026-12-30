@@ -13,6 +13,10 @@ import {
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   RECENTLY_WATCHED_SHOW_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
+  NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME,
+  NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME,
 } from '../plex/plex-collections.utils';
 import { ImmaculateTasteCollectionService } from '../immaculate-taste-collection/immaculate-taste-collection.service';
 import { ImmaculateTasteShowCollectionService } from '../immaculate-taste-collection/immaculate-taste-show-collection.service';
@@ -31,10 +35,6 @@ const SEED_CAP = 50;
 const TMDB_THROTTLE_MS = 200;
 const TMDB_SEED_RETRY_DELAYS_MS = [0, 60_000, 180_000] as const;
 const NETFLIX_IMPORT_DB_BATCH_SIZE = 200;
-const NETFLIX_IMPORT_SIMILAR_BASE = 'Netflix Import Picks';
-const NETFLIX_IMPORT_CONTRAST_BASE = 'Netflix Import: Change of Taste';
-const PLEX_HISTORY_SIMILAR_BASE = 'Plex History Picks';
-const PLEX_HISTORY_CONTRAST_BASE = 'Plex History: Change of Taste';
 
 type ImportSource = 'netflix' | 'plex';
 
@@ -80,14 +80,14 @@ function importSourceLabel(source: ImportSource): string {
 
 function importSimilarBase(source: ImportSource): string {
   return source === 'plex'
-    ? PLEX_HISTORY_SIMILAR_BASE
-    : NETFLIX_IMPORT_SIMILAR_BASE;
+    ? PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME
+    : NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME;
 }
 
 function importContrastBase(source: ImportSource): string {
   return source === 'plex'
-    ? PLEX_HISTORY_CONTRAST_BASE
-    : NETFLIX_IMPORT_CONTRAST_BASE;
+    ? PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME
+    : NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
