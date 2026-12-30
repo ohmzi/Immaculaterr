@@ -1108,6 +1108,12 @@ Then use the test buttons in **Vault** to confirm each integration from inside t
 - Run the TMDB test in Vault to verify connectivity and key validity.
 - If TMDB is missing or failing, recommendation jobs may be incomplete or fail based on your selected strategy.
 
+### Do non-Latin titles work?
+
+Yes. Immaculaterr supports media content in any language, including Arabic, Chinese, Japanese, and other non-Latin scripts. Titles are decoded from Plex's XML encoding and matched using Unicode-aware logic, so films and shows with non-English titles display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+
+The app interface itself is English only; this covers media titles and metadata, not UI localization.
+
 ### Why didn't a job trigger even though I watched past the threshold?
 
 - Auto-Run is off for that job in Task Manager.
