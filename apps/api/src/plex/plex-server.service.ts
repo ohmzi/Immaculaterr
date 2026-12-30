@@ -4,6 +4,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { normalizeCollectionTitle } from './plex-collections.utils';
 import { sanitizeUrlForLogs, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
+import { decodePlexTextEntities } from '../lib/title-normalize';
 
 type PlexSection = {
   key: string;
@@ -207,6 +208,7 @@ const parser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
+  attributeValueProcessor: (_name: string, value: string) => decodePlexTextEntities(value),
 });
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {

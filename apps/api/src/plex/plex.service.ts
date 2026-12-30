@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { PlexPin, PlexSharedServerUser } from './plex.types';
 import { sanitizeUrlForLogs, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
+import { decodePlexTextEntities } from '../lib/title-normalize';
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -12,6 +13,7 @@ const xmlParser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
+  attributeValueProcessor: (_name: string, value: string) => decodePlexTextEntities(value),
 });
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

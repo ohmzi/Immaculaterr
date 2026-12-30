@@ -30,6 +30,7 @@ const parser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
+  attributeValueProcessor: (_name: string, value: string) => decodePlexTextEntities(value),
 });
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
