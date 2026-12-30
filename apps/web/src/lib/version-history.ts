@@ -37,6 +37,69 @@ export function splitVersionHistoryLabel(
 
 export const VERSION_HISTORY_ENTRIES: VersionHistoryEntry[] = [
   {
+    version: '1.7.11-beta-3',
+    popupHighlights: [
+      'Titles fixed: Arabic and other non-Latin titles are readable and match correctly, and titles made only of digits, like "1917", keep their name.',
+      "Friends Home: keep shared users' rows off Friends Home, or stop pinning rows for chosen users.",
+      'Collection Library View: choose whether collections, the titles inside them, or both appear in your Plex libraries.',
+      'Large Files: set your own minimum and maximum replacement size for movies and episodes.',
+      'Keenable Search: a new optional web search provider. Google discontinues its search API on 1 January 2027.',
+      'Safer cleanup: duplicate cleanup no longer deletes files that Radarr or Sonarr is still moving.',
+    ],
+    sections: [
+      {
+        title: 'Titles',
+        bullets: [
+          'Arabic, Chinese, Japanese and other non-Latin titles no longer show as codes such as &#1608;&#1606;, and they match the right items in Radarr, Sonarr and recommendations.',
+          'Plex user names saved as codes by older versions are repaired the next time that user is processed, and their existing collections are reused.',
+          'Films and shows whose title is only digits, such as "1917" or "24", no longer show an ID number instead, and collections such as "300" are no longer skipped.',
+        ],
+      },
+      {
+        title: 'Friends Home',
+        bullets: [
+          "Plex shows one Friends Home to all friends, so every friend sees everyone's rows. In Command Center you can now keep shared users' rows off it, or stop pinning rows for chosen users.",
+          'The change applies to existing rows without recreating collections. Unpinned collections stay in the library, and the default is unchanged.',
+        ],
+      },
+      {
+        title: 'Collection Library View',
+        bullets: [
+          "A new Command Center card sets whether Immaculaterr's collections, the titles inside them, or both appear in your Plex libraries. The default keeps the Plex library setting.",
+          'It applies to everyone using the library, updates existing collections without recreating them, and leaves your own collections alone.',
+        ],
+      },
+      {
+        title: 'Large Files',
+        bullets: [
+          'Set a minimum and maximum replacement size for movies and episodes, in the Large Files tab or the Prune Wizard. The defaults stay at 10 GB for movies and 3 GB for episodes, with no minimum.',
+          'With a minimum set, a file is only deleted after Radarr or Sonarr finds a release inside your limits. Otherwise it is left alone and reported as skipped.',
+        ],
+      },
+      {
+        title: 'Web search',
+        bullets: [
+          'Recommendations can now use Keenable to look for extra titles. Add an API key in Vault or the setup wizard; it is off until you turn it on. If both Keenable and Google are on, Keenable is used.',
+          'Keenable logs your search queries, the results, your IP address and user agent, and its terms set no fixed retention period.',
+          'Google discontinues its search API on 1 January 2027. Existing Google setups keep working until then.',
+          'Choosing Google in the setup wizard now also turns it on, and Netflix and Plex history imports now use it.',
+        ],
+      },
+      {
+        title: 'Safer cleanup',
+        bullets: [
+          'While Radarr or Sonarr moves a file, Plex can list it twice. Duplicate cleanup now leaves copies that share a file name alone, as well as items whose files cannot be read.',
+        ],
+      },
+      {
+        title: 'Security',
+        bullets: [
+          'Updated dependencies to clear known high and critical advisories in the production build.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.7.11-beta-2',
     popupHighlights: [
       'Partial updates fixed: saving one field on a profile or a Radarr/Sonarr instance no longer fails or blanks the fields you did not send.',
