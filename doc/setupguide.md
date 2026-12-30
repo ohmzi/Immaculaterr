@@ -9,7 +9,7 @@ Prerequisites
 - Docker and Docker Compose v2
 - A Plex server
 - A TMDB API key (configured in Vault after first sign-in)
-- Optional integrations: Radarr, Sonarr, Seerr, Tautulli, OpenAI, Google
+- Optional integrations: Radarr, Sonarr, Seerr, Tautulli, OpenAI, Keenable, Google
 
 Quick install (recommended)
 ---

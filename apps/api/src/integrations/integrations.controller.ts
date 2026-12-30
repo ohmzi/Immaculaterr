@@ -30,7 +30,12 @@ import {
   resolvePlexUserMonitoringSelection,
   sanitizePlexUserIds,
 } from '../plex/plex-user-selection.utils';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
+import { readPinPolicy } from '../plex/plex-pinning.utils';
+import type { CollectionSettingsScope } from '../jobs/apply-collection-settings.job';
 import { resolveCuratedCollectionBaseName } from '../plex/plex-collections.utils';
+import { JobsService } from '../jobs/jobs.service';
+import { truncateErrorMessage } from '../log.utils';
 import { PlexService } from '../plex/plex.service';
 import { PlexServerService } from '../plex/plex-server.service';
 import { PlexUsersService } from '../plex/plex-users.service';
@@ -42,7 +47,9 @@ import {
 import { SonarrService } from '../sonarr/sonarr.service';
 import { TmdbService } from '../tmdb/tmdb.service';
 import { ArrInstanceService } from '../arr-instances/arr-instance.service';
+import { KeenableService } from '../web-search/keenable.service';
 import {
+  UpdatePlexCollectionSettingsDto,
   UpdatePlexLibrariesDto,
   UpdatePlexMonitoringUsersDto,
   TestSavedIntegrationDto,
@@ -253,6 +260,7 @@ const SERVICE_SECRET_ID_BY_INTEGRATION: Record<string, ServiceSecretId> = {
   seerr: 'seerr',
   tautulli: 'tautulli',
   google: 'google',
+  keenable: 'keenable',
   openai: 'openai',
 };
 
@@ -288,6 +296,8 @@ export class IntegrationsController {
     private readonly seerr: SeerrService,
     private readonly tautulli: TautulliService,
     private readonly arrInstances: ArrInstanceService,
+    private readonly jobsService: JobsService,
+    private readonly keenable: KeenableService,
   ) {}
 
   private asServiceSecretId(integrationId: string): ServiceSecretId | null {
@@ -954,13 +964,7 @@ export class IntegrationsController {
 
     const userId = req.user.id;
     const { users, warning } = await this.resolvePlexMonitoringUsers(userId);
-    const knownIds = new Set(users.map((user) => user.id));
-    const unknownIds = selectedPlexUserIds.filter((id) => !knownIds.has(id));
-    if (unknownIds.length) {
-      throw new BadRequestException(
-        `Unknown Plex user ids: ${unknownIds.join(', ')}`,
-      );
-    }
+    this.assertKnownPlexUserIds(users, selectedPlexUserIds);
 
     const excludedPlexUserIds = buildExcludedPlexUserIdsFromSelected({
       users,
@@ -994,6 +998,111 @@ export class IntegrationsController {
       autoIncludeNewUsers: true,
       ...(warning ? { warning } : {}),
     };
+  }
+
+  @Get('plex/collection-settings')
+  async plexCollectionSettings(@Req() req: AuthenticatedRequest) {
+    const { settings } = await this.settingsService.getInternalSettings(
+      req.user.id,
+    );
+    return {
+      ok: true,
+      libraryViewMode: readCollectionViewMode(settings),
+      ...readPinPolicy(settings),
+    };
+  }
+
+  @Put('plex/collection-settings')
+  async savePlexCollectionSettings(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: UpdatePlexCollectionSettingsDto,
+  ) {
+    const userId = req.user.id;
+    const { settings } = await this.settingsService.getInternalSettings(userId);
+    const savedMode = readCollectionViewMode(settings);
+    const savedPolicy = readPinPolicy(settings);
+    const libraryViewMode = body.libraryViewMode ?? savedMode;
+    const sharedHomeRows = body.sharedHomeRows ?? savedPolicy.sharedHomeRows;
+    const excludedPlexUserIds = body.excludedPlexUserIds
+      ? sanitizePlexUserIds(body.excludedPlexUserIds)
+      : savedPolicy.excludedPlexUserIds;
+
+    const viewChanged = libraryViewMode !== savedMode;
+    const sharedRowsChanged = sharedHomeRows !== savedPolicy.sharedHomeRows;
+    const savedExcluded = new Set(savedPolicy.excludedPlexUserIds);
+    const addedUserIds = excludedPlexUserIds.filter(
+      (id) => !savedExcluded.has(id),
+    );
+    const excludedChanged =
+      addedUserIds.length > 0 ||
+      excludedPlexUserIds.length !== savedExcluded.size;
+    const pinningChanged = sharedRowsChanged || excludedChanged;
+    if (addedUserIds.length > 0) {
+      const { users } = await this.resolvePlexMonitoringUsers(userId);
+      this.assertKnownPlexUserIds(users, addedUserIds);
+    }
+
+    const scope: CollectionSettingsScope[] = [
+      ...(viewChanged ? (['libraryView'] as const) : []),
+      ...(pinningChanged ? (['pinning'] as const) : []),
+    ];
+    const saved = {
+      ok: true,
+      libraryViewMode,
+      sharedHomeRows,
+      excludedPlexUserIds,
+    };
+    if (scope.length === 0) return { ...saved, runId: null };
+
+    await this.settingsService.updateSettings(userId, {
+      plex: {
+        ...(viewChanged ? { collections: { libraryViewMode } } : {}),
+        ...(pinningChanged
+          ? {
+              pinning: {
+                ...(sharedRowsChanged ? { sharedHomeRows } : {}),
+                ...(excludedChanged ? { excludedPlexUserIds } : {}),
+              },
+            }
+          : {}),
+      },
+    });
+    return {
+      ...saved,
+      runId: await this.queueCollectionSettingsRun(userId, scope),
+    };
+  }
+
+  private assertKnownPlexUserIds(users: Array<{ id: string }>, ids: string[]) {
+    const knownIds = new Set(users.map((user) => user.id));
+    const unknownIds = ids.filter((id) => !knownIds.has(id));
+    if (unknownIds.length) {
+      throw new BadRequestException(
+        `Unknown Plex user ids: ${unknownIds.join(', ')}`,
+      );
+    }
+  }
+
+  // The setting is already saved and also applies at the next rebuild, so a full queue is not an error.
+  private async queueCollectionSettingsRun(
+    userId: string,
+    scope: CollectionSettingsScope[],
+  ): Promise<string | null> {
+    try {
+      const run = await this.jobsService.runJob({
+        jobId: 'applyCollectionSettings',
+        trigger: 'manual',
+        dryRun: false,
+        userId,
+        input: { scope },
+      });
+      return run.id;
+    } catch (err) {
+      this.logger.warn(
+        `Could not queue applyCollectionSettings: ${truncateErrorMessage(err)}`,
+      );
+      return null;
+    }
   }
 
   @Post('test/:integrationId')
@@ -1035,6 +1144,8 @@ export class IntegrationsController {
         return await this.testSavedTautulli(context);
       case 'google':
         return await this.testSavedGoogle(context);
+      case 'keenable':
+        return await this.testSavedKeenable(context);
       case 'openai':
         return await this.testSavedOpenAi(context);
       default:
@@ -1318,6 +1429,21 @@ export class IntegrationsController {
       apiKey,
       cseId,
       query: 'tautulli curated plex',
+      numResults: 3,
+    });
+    return { ok: true, result };
+  }
+
+  private async testSavedKeenable(
+    context: SavedIntegrationTestContext,
+  ): Promise<SavedIntegrationTestResult> {
+    const apiKey = await this.resolveSavedIntegrationSecret(
+      context,
+      'keenable',
+    );
+    const result = await this.keenable.testConnection({
+      apiKey,
+      query: 'most anticipated upcoming movies',
       numResults: 3,
     });
     return { ok: true, result };

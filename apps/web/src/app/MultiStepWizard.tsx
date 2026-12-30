@@ -38,6 +38,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RadarrLogo, SeerrLogo, SonarrLogo } from '@/components/ArrLogos';
 import { runJob } from '@/api/jobs';
 import { NetflixImportUpload } from '@/components/NetflixImportUpload';
+import { GoogleSearchShutdownNotice, KeenablePrivacyNotice } from '@/components/WebSearchNotices';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -57,6 +58,11 @@ type WizardStep =
   | 'openai'
   | 'importHistory'
   | 'complete';
+
+const WEB_SEARCH_PROVIDER_OPTIONS = [
+  { value: 'keenable', label: 'Keenable' },
+  { value: 'google', label: 'Google' },
+] as const;
 
 const STEP_ORDER: WizardStep[] = [
   'welcome',
@@ -170,6 +176,10 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
   // Google state
   const [googleSearchEngineId, setGoogleSearchEngineId] = useState('');
   const [googleApiKey, setGoogleApiKey] = useState('');
+
+  // Keenable state
+  const [webSearchProvider, setWebSearchProvider] = useState<'keenable' | 'google'>('keenable');
+  const [keenableApiKey, setKeenableApiKey] = useState('');
 
   // OpenAI state
   const [openAiApiKey, setOpenAiApiKey] = useState('');
@@ -723,7 +733,7 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
   });
 
   const saveOptionalService = useMutation({
-    mutationFn: async (service: 'radarr' | 'sonarr' | 'google' | 'openai') => {
+    mutationFn: async (service: 'radarr' | 'sonarr' | 'google' | 'keenable' | 'openai') => {
       const updates: Parameters<typeof putSettings>[0] = {};
       const secretsPatch: Record<string, unknown> = {};
 
@@ -734,8 +744,14 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
         updates.settings = { sonarr: { baseUrl: sonarrBaseUrl.trim() } };
         secretsPatch['sonarr'] = { apiKey: sonarrApiKey.trim() };
       } else if (service === 'google' && googleSearchEngineId && googleApiKey) {
-        updates.settings = { google: { searchEngineId: googleSearchEngineId.trim() } };
+        updates.settings = {
+          google: { enabled: true, searchEngineId: googleSearchEngineId.trim() },
+          keenable: { enabled: false },
+        };
         secretsPatch['google'] = { apiKey: googleApiKey.trim() };
+      } else if (service === 'keenable' && keenableApiKey) {
+        updates.settings = { keenable: { enabled: true } };
+        secretsPatch['keenable'] = { apiKey: keenableApiKey.trim() };
       } else if (service === 'openai' && openAiApiKey) {
         secretsPatch['openai'] = { apiKey: openAiApiKey.trim() };
       }
@@ -1014,9 +1030,12 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
     },
     [],
   );
-  const submitGoogleStep = useCallback(() => {
-    saveOptionalService.mutate('google');
-  }, [saveOptionalService]);
+  const submitWebSearchStep = useCallback(() => {
+    saveOptionalService.mutate(webSearchProvider);
+  }, [saveOptionalService, webSearchProvider]);
+  const handleKeenableApiKeyChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setKeenableApiKey(event.target.value);
+  }, []);
   const handleGoogleSearchEngineIdChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       setGoogleSearchEngineId(event.target.value);
@@ -1035,6 +1054,11 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
   const submitWizardCompletion = useCallback(() => {
     completeWizard.mutate();
   }, [completeWizard]);
+
+  const hasWebSearchCredentials =
+    webSearchProvider === 'keenable'
+      ? Boolean(keenableApiKey.trim())
+      : Boolean(googleSearchEngineId.trim() && googleApiKey.trim());
 
   const renderStepContent = () => {
     switch (currentStep) {
@@ -1996,10 +2020,10 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
             step={currentStep}
             title={
               <>
-                <span className="text-yellow-400">Google</span> Configuration
+                <span className="text-yellow-400">Web Search</span> Configuration
               </>
             }
-            subtitle="Optional: add Google Custom Search Engine keys for advanced search features."
+            subtitle="Optional: let recommendations look for extra titles on the web."
             progress={{
               stepNumber: coreStepNumber,
               stepTotal: coreStepTotal,
@@ -2022,8 +2046,8 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
                   Skip
                 </Button>
                 <Button
-                  onClick={submitGoogleStep}
-                  disabled={!googleSearchEngineId.trim() || !googleApiKey.trim() || saveOptionalService.isPending}
+                  onClick={submitWebSearchStep}
+                  disabled={!hasWebSearchCredentials || saveOptionalService.isPending}
                   className="h-12 flex-1 rounded-xl bg-white text-black hover:bg-zinc-100"
                 >
                   {saveOptionalService.isPending ? (
@@ -2041,37 +2065,84 @@ export function MultiStepWizard({ onFinish }: { onFinish?: () => void }) {
           >
             <WizardSection>
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="googleSearchEngineId"
-                    className="text-xs font-semibold uppercase tracking-wider text-zinc-500"
-                  >
-                    Search Engine ID
-                  </Label>
-                  <Input
-                    id="googleSearchEngineId"
-                    value={googleSearchEngineId}
-                    onChange={handleGoogleSearchEngineIdChange}
-                    placeholder="Enter search engine ID"
-                    className="h-12 rounded-xl border-white/10 bg-black/20 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-yellow-500/30"
-                  />
+                <div
+                  role="group"
+                  aria-label="Web search provider"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {WEB_SEARCH_PROVIDER_OPTIONS.map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={webSearchProvider === option.value}
+                      variant="outline"
+                      onClick={() => setWebSearchProvider(option.value)}
+                      className={`h-12 rounded-xl text-zinc-200 hover:bg-white/10 ${
+                        webSearchProvider === option.value
+                          ? 'border-yellow-400/60 bg-white/10'
+                          : 'border-white/10 bg-white/5'
+                      }`}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
                 </div>
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="googleApiKey"
-                    className="text-xs font-semibold uppercase tracking-wider text-zinc-500"
-                  >
-                    Google API Key
-                  </Label>
-                  <Input
-                    id="googleApiKey"
-                    type="password"
-                    value={googleApiKey}
-                    onChange={handleGoogleApiKeyChange}
-                    placeholder="Enter Google API key"
-                    className="h-12 rounded-xl border-white/10 bg-black/20 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-yellow-500/30"
-                  />
-                </div>
+                {webSearchProvider === 'keenable' ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="keenableApiKey"
+                        className="text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                      >
+                        Keenable API Key
+                      </Label>
+                      <Input
+                        id="keenableApiKey"
+                        type="password"
+                        value={keenableApiKey}
+                        onChange={handleKeenableApiKeyChange}
+                        placeholder="Enter Keenable API key"
+                        className="h-12 rounded-xl border-white/10 bg-black/20 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-yellow-500/30"
+                      />
+                    </div>
+                    <KeenablePrivacyNotice />
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="googleSearchEngineId"
+                        className="text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                      >
+                        Search Engine ID
+                      </Label>
+                      <Input
+                        id="googleSearchEngineId"
+                        value={googleSearchEngineId}
+                        onChange={handleGoogleSearchEngineIdChange}
+                        placeholder="Enter search engine ID"
+                        className="h-12 rounded-xl border-white/10 bg-black/20 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-yellow-500/30"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="googleApiKey"
+                        className="text-xs font-semibold uppercase tracking-wider text-zinc-500"
+                      >
+                        Google API Key
+                      </Label>
+                      <Input
+                        id="googleApiKey"
+                        type="password"
+                        value={googleApiKey}
+                        onChange={handleGoogleApiKeyChange}
+                        placeholder="Enter Google API key"
+                        className="h-12 rounded-xl border-white/10 bg-black/20 text-zinc-200 placeholder:text-zinc-500 focus-visible:ring-yellow-500/30"
+                      />
+                    </div>
+                    <GoogleSearchShutdownNotice />
+                  </>
+                )}
               </div>
             </WizardSection>
           </WizardShell>

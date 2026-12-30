@@ -433,6 +433,74 @@ describe('ImportService', () => {
         .mockResolvedValue([]);
     });
 
+    it('passes the saved pin policy to the collection refresh', async () => {
+      const { settings, secrets } =
+        (await settingsService.getInternalSettings()) as {
+          settings: { plex: Record<string, unknown> };
+          secrets: unknown;
+        };
+      settingsService.getInternalSettings.mockResolvedValue({
+        settings: {
+          ...settings,
+          plex: {
+            ...settings.plex,
+            pinning: { excludedPlexUserIds: ['admin-1'] },
+          },
+        },
+        secrets,
+      });
+      const picks = { titles: ['Pick'], strategy: 'tmdb', debug: {} };
+      recommendations.buildSimilarMovieTitles.mockResolvedValue(picks);
+      recommendations.buildChangeOfTasteMovieTitles.mockResolvedValue(picks);
+
+      await service.processImportedEntries(
+        mockJobContext({ jobId: 'importPlexHistory' }),
+        'plex',
+      );
+
+      expect(watchedRefresher.refresh).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plexUserId: 'admin-1',
+          pinPolicy: {
+            sharedHomeRows: true,
+            excludedPlexUserIds: ['admin-1'],
+          },
+        }),
+      );
+    });
+
+    it('uses the google search engine id saved in settings', async () => {
+      settingsService.getInternalSettings.mockResolvedValue({
+        settings: {
+          plex: { baseUrl: 'http://plex:32400', useHistory: true },
+          google: { enabled: true, searchEngineId: 'cse-1' },
+        },
+        secrets: {
+          plex: { token: 'test-token' },
+          tmdb: { apiKey: 'test-tmdb-key' },
+          google: { apiKey: 'google-key' },
+        },
+      });
+      const built = { titles: ['Pick'], strategy: 'tmdb', debug: {} };
+      recommendations.buildSimilarMovieTitles.mockResolvedValue(built);
+      recommendations.buildChangeOfTasteMovieTitles.mockResolvedValue(built);
+
+      await service.processImportedEntries(
+        mockJobContext({ jobId: 'importPlexHistory' }),
+        'plex',
+      );
+
+      expect(recommendations.buildSimilarMovieTitles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          webSearch: {
+            provider: 'google',
+            apiKey: 'google-key',
+            searchEngineId: 'cse-1',
+          },
+        }),
+      );
+    });
+
     it('retries transient TMDB seed failures immediately, then after 1 minute and 3 minutes before succeeding', async () => {
       jest.useFakeTimers();
       recommendations.buildSimilarMovieTitles

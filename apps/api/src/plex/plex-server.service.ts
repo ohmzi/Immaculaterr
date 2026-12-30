@@ -1,9 +1,10 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { fetchWithTransientRetry } from '../http.utils';
-import { XMLParser } from 'fast-xml-parser';
+import type { PlexCollectionMode } from './plex-collection-view.utils';
 import { normalizeCollectionTitle } from './plex-collections.utils';
 import { sanitizeUrlForLogs, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
+import { plexXmlParser } from './plex-xml.utils';
 
 type PlexSection = {
   key: string;
@@ -200,14 +201,6 @@ type PlexDirectory = Record<string, unknown> & {
   title?: unknown;
   type?: unknown;
 };
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '',
-  parseAttributeValue: true,
-  allowBooleanAttributes: true,
-  processEntities: false,
-});
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
   if (!value) return [];
@@ -2757,6 +2750,23 @@ export class PlexServerService {
     await this.fetchNoContent(url.toString(), token, 'PUT', 20000);
   }
 
+  async setCollectionMode(params: {
+    baseUrl: string;
+    token: string;
+    collectionRatingKey: string;
+    mode: PlexCollectionMode;
+  }): Promise<void> {
+    const { baseUrl, token, collectionRatingKey, mode } = params;
+
+    // PlexAPI uses: /library/metadata/<collectionRatingKey>/prefs?collectionMode=<-1|0|1|2>
+    const url = new URL(
+      `library/metadata/${encodeURIComponent(collectionRatingKey)}/prefs`,
+      normalizeBaseUrl(baseUrl),
+    );
+    url.searchParams.set('collectionMode', String(mode));
+    await this.fetchNoContent(url.toString(), token, 'PUT', 20000);
+  }
+
   async renameCollection(params: {
     baseUrl: string;
     token: string;
@@ -2938,7 +2948,7 @@ export class PlexServerService {
       if (!text) return null;
 
       try {
-        const xml = asPlexXml(parser.parse(text) as unknown);
+        const xml = asPlexXml(plexXmlParser.parse(text) as unknown);
         const container = xml.MediaContainer;
         const items = asPlexMetadataArray(container);
         const first = items[0];
@@ -3637,7 +3647,7 @@ export class PlexServerService {
           `Plex HTTP GET ${safeUrl} -> ${res.status} (${ms}ms)`,
         );
       }
-      const parsed: unknown = parser.parse(text) as unknown;
+      const parsed: unknown = plexXmlParser.parse(text) as unknown;
       return parsed;
     } catch (err) {
       if (err instanceof BadGatewayException) throw err;

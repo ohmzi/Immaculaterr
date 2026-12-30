@@ -415,6 +415,20 @@ export const JOB_DEFINITIONS: JobDefinitionInfo[] = [
     queueFingerprintBuilder: buildCuttingRoomSnapshotFingerprint,
   }),
   defineJob({
+    id: 'applyCollectionSettings',
+    name: 'Apply Collection Settings',
+    description:
+      "Applies the saved collection settings to Immaculaterr's existing Plex collections. Runs when the settings change; never creates or deletes a collection.",
+    defaultScheduleCron: undefined,
+    visibleInTaskManager: false,
+    visibleInRewind: true,
+    rewindDisplayName: 'Collection settings update',
+    defaultEstimatedRuntimeMs: 60_000,
+    // Never deduped: a save during a run must queue another so the last value wins.
+    dedupePolicy: 'none',
+    estimateKeyBuilder: buildDefaultEstimateKey,
+  }),
+  defineJob({
     id: 'cuttingRoomLargeFiles',
     name: 'Large File Replacement',
     description:

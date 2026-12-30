@@ -8,6 +8,7 @@ import {
   CircleAlert,
   Film,
   History,
+  Layers,
   MonitorPlay,
   RotateCcw,
   Search,
@@ -19,6 +20,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { KeenablePrivacyNotice } from '@/components/WebSearchNotices';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { RadarrLogo, SonarrLogo } from '@/components/ArrLogos';
@@ -180,7 +182,7 @@ export const FaqPage = () => {
             <ul className="list-disc pl-5 space-y-1">
               <li>
                 <span className="font-semibold text-white/85">Vault</span>: connect services (Plex,
-                Radarr/Sonarr/Seerr, TMDB, optional Google/OpenAI).
+                Radarr/Sonarr/Seerr, TMDB, optional Keenable/Google/OpenAI).
               </li>
               <li>
                 <span className="font-semibold text-white/85">Command Center</span>: tune how the
@@ -1664,8 +1666,8 @@ export const FaqPage = () => {
               <ul className="list-disc pl-5 space-y-1">
                 <li>TMDB is always the starting point for candidate titles.</li>
                 <li>
-                  If Google and/or OpenAI are enabled in Vault, they can widen discovery or refine
-                  the final list.
+                  If Keenable, Google and/or OpenAI are enabled in Vault, they can widen discovery or
+                  refine the final list.
                 </li>
                 <li>
                   The current-vs-future release dial changes how much of the final mix leans toward
@@ -1676,6 +1678,30 @@ export const FaqPage = () => {
                   or route through Seerr.
                 </li>
               </ul>
+            </>
+          ),
+        },
+        {
+          id: 'recommendations-web-search',
+          question: 'Which web search should I use, Keenable or Google?',
+          answer: (
+            <>
+              <p>
+                Web search is optional. It looks for extra titles that TMDB did not suggest. Set it
+                up in Vault.
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Keenable needs only an API key. If both are on, Keenable is used.</li>
+                <li>
+                  Google discontinues its search API on 1 January 2027. Until then, an existing
+                  Google setup keeps working.
+                </li>
+                <li>
+                  If a search fails, the task still finishes without web results. Its report shows
+                  the search as skipped, and its log says why.
+                </li>
+              </ul>
+              <KeenablePrivacyNotice />
             </>
           ),
         },
@@ -1809,8 +1835,8 @@ export const FaqPage = () => {
                 </li>
               </ol>
               <p className="mt-3">
-                If Google or OpenAI are enabled, they can still widen or curate the pool, but the
-                core ranking now follows the flow above.
+                If Keenable, Google or OpenAI are enabled, they can still widen or curate the pool,
+                but the core ranking now follows the flow above.
               </p>
             </>
           ),
@@ -1940,6 +1966,44 @@ export const FaqPage = () => {
       ],
     },
     {
+      id: 'collection-library-view',
+      title: 'Collection Library View',
+      items: [
+        {
+          id: 'collection-library-view-options',
+          question: "Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?",
+          answer: (
+            <>
+              <p>
+                Yes. Choose a view in{' '}
+                <Link
+                  to="/command-center#command-center-collection-library-view"
+                  className={faqLinkClass}
+                >
+                  Command Center - Collection Library View
+                </Link>
+                .
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Default: follow the setting of the Plex library.</li>
+                <li>
+                  Hide collection, show items: the titles appear on their own. The collection stays in
+                  the Collections tab and in pinned rows.
+                </li>
+                <li>Hide items, show collection: only the collection appears.</li>
+                <li>Show both: the collection and its titles appear.</li>
+              </ul>
+              <p>
+                Plex has no per-viewer version of this setting, so it applies to everyone who uses the
+                library. It works best when the library is sorted by Title. Only collections made by
+                Immaculaterr change, and saving never deletes or recreates them.
+              </p>
+            </>
+          ),
+        },
+      ],
+    },
+    {
       id: 'plex-user-monitoring',
       title: 'Plex User Monitoring',
       items: [
@@ -1965,6 +2029,38 @@ export const FaqPage = () => {
           ),
         },
         {
+          id: 'friends-home-pinning',
+          question: "Can I keep other users' rows off Friends Home?",
+          answer: (
+            <>
+              <p>
+                Yes. In{' '}
+                <Link
+                  to="/command-center#command-center-plex-user-monitoring"
+                  className={faqLinkClass}
+                >
+                  Command Center - Plex User Monitoring
+                </Link>
+                , turn off &ldquo;Show shared users&apos; rows on Friends Home&rdquo;, or pick the
+                users whose rows should not be pinned.
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>
+                  Plex shows one Friends Home to all friends; it can&apos;t be scoped per viewer. That
+                  is why friends can see each other&apos;s rows.
+                </li>
+                <li>
+                  Unpinned collections stay visible in the library to anyone with library access.
+                </li>
+                <li>
+                  Saving updates the rows you already have. It never deletes or recreates a
+                  collection.
+                </li>
+              </ul>
+            </>
+          ),
+        },
+        {
           id: 'collections-viewer-pinning',
           question: 'How do per-viewer collections and Plex pin locations work?',
           answer: (
@@ -1979,7 +2075,10 @@ export const FaqPage = () => {
                   change another person&apos;s suggestions.
                 </li>
                 <li>Admin viewer rows are pinned to Library Recommended and Home.</li>
-                <li>Shared-user rows are pinned to Friends Home.</li>
+                <li>
+                  Shared-user rows are pinned to Library Recommended and Friends Home, unless you turn
+                  them off.
+                </li>
                 <li>
                   The row order stays consistent: Based on your recently watched, then Change of
                   Taste, then Inspired by your Immaculate Taste.
@@ -2791,6 +2890,19 @@ export const FaqPage = () => {
           ),
         },
         {
+          id: 'troubleshooting-non-latin-titles',
+          question: 'Do non-Latin titles work?',
+          answer: (
+            <>
+              <p>
+                Yes. Titles and Plex user names in any script, including Arabic, Chinese, and Japanese,
+                display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+              </p>
+              <p>The app interface itself is English only.</p>
+            </>
+          ),
+        },
+        {
           id: 'automation-did-not-trigger',
           question: "Why didn't a job trigger even though I watched past the threshold?",
           answer: (
@@ -3265,7 +3377,8 @@ export const FaqPage = () => {
                   <span className="font-semibold text-white/85">
                     Size-capped quality profile:
                   </span>{' '}
-                  every replaced item is switched to a dedicated profile — movies use{' '}
+                  every replaced item is switched to a dedicated profile. By default movies
+                  use{' '}
                   <span className="font-semibold text-white/85">
                     Immaculaterr 10GB Movie Cap
                   </span>{' '}
@@ -3279,6 +3392,15 @@ export const FaqPage = () => {
                   One caveat for switched shows: releases are judged by total size, so
                   full-season packs bigger than the cap are skipped in favor of per-episode
                   grabs.
+                </li>
+                <li>
+                  <span className="font-semibold text-white/85">Replacement size:</span> set your
+                  own minimum and maximum for movies and episodes. Changed limits get a new
+                  profile named after them; existing profiles stay as they are. With a minimum
+                  set, a file is only deleted when Radarr/Sonarr finds a release inside your
+                  limits right now. Otherwise the file, its monitoring, tags and profile stay as
+                  they are and the report counts it as skipped. This check searches your indexers
+                  for every item, so runs take longer.
                 </li>
                 <li>
                   <span className="font-semibold text-white/85">Dry-run first:</span> rehearse
@@ -3452,6 +3574,8 @@ export const FaqPage = () => {
       'Upload a Netflix CSV to seed recommendations from your external watch history.',
     recommendations: 'Seeds, generated lists, and how recommendation rows refresh over time.',
     'plex-library-selection': 'Which Plex libraries can participate in manual and automatic runs.',
+    'collection-library-view':
+      "How Immaculaterr's collections and their titles appear in your Plex libraries.",
     'plex-user-monitoring': 'How viewer-specific datasets, monitoring, and row pinning work.',
     'immaculate-taste-profiles':
       'Advanced taste lanes, Observatory behavior, and profile matching rules.',
@@ -3540,6 +3664,10 @@ export const FaqPage = () => {
     'plex-library-selection': {
       icon: (className) => <Tv className={className} />,
       toneClass: 'text-sky-200',
+    },
+    'collection-library-view': {
+      icon: (className) => <Layers className={className} />,
+      toneClass: 'text-indigo-200',
     },
     'plex-user-monitoring': {
       icon: (className) => <Users className={className} />,

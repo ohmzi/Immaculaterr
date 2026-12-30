@@ -9,6 +9,8 @@ import { ImmaculateTasteCollectionService } from '../immaculate-taste-collection
 import { ImmaculateTasteShowCollectionService } from '../immaculate-taste-collection/immaculate-taste-show-collection.service';
 import type { JobContext } from '../jobs/jobs.types';
 import { PlexCuratedCollectionsService } from '../plex/plex-curated-collections.service';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
+import { readPinPolicy } from '../plex/plex-pinning.utils';
 import {
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
@@ -1515,6 +1517,8 @@ export class ObservatoryService {
         machineIdentifier,
         plexUserId,
         plexUserTitle,
+        libraryViewMode: readCollectionViewMode(settings),
+        pinPolicy: readPinPolicy(settings),
         pinCollections: true,
         pinTarget,
         movieSections,
@@ -1680,6 +1684,8 @@ export class ObservatoryService {
       machineIdentifier,
       plexUserId,
       plexUserTitle,
+      libraryViewMode: readCollectionViewMode(settings),
+      pinPolicy: readPinPolicy(settings),
       pinCollections: true,
       pinTarget,
       movieSections: [],
@@ -2007,6 +2013,9 @@ export class ObservatoryService {
       itemType: 1,
       desiredItems,
       randomizeOrder: false,
+      libraryViewMode: readCollectionViewMode(params.settings),
+      plexUserId: params.plexUserId,
+      pinPolicy: readPinPolicy(params.settings),
       pinCollections: true,
       pinTarget: params.pinTarget,
       collectionHubOrder,
@@ -2241,6 +2250,9 @@ export class ObservatoryService {
       itemType: 2,
       desiredItems,
       randomizeOrder: false,
+      libraryViewMode: readCollectionViewMode(params.settings),
+      plexUserId: params.plexUserId,
+      pinPolicy: readPinPolicy(params.settings),
       pinCollections: true,
       pinTarget: params.pinTarget,
       collectionHubOrder,

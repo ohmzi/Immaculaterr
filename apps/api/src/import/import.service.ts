@@ -4,14 +4,24 @@ import { PrismaService } from '../db/prisma.service';
 import { TmdbService } from '../tmdb/tmdb.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
 import { SettingsService } from '../settings/settings.service';
+import {
+  resolveWebSearchConfig,
+  type WebSearchConfig,
+} from '../web-search/web-search-config.utils';
 import { WatchedCollectionsRefresherService } from '../watched-movie-recommendations/watched-collections-refresher.service';
 import { PlexServerService } from '../plex/plex-server.service';
+import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
+import { readPinPolicy } from '../plex/plex-pinning.utils';
 import {
   buildUserCollectionName,
   RECENTLY_WATCHED_MOVIE_COLLECTION_BASE_NAME,
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   RECENTLY_WATCHED_SHOW_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
+  NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME,
+  NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME,
 } from '../plex/plex-collections.utils';
 import { ImmaculateTasteCollectionService } from '../immaculate-taste-collection/immaculate-taste-collection.service';
 import { ImmaculateTasteShowCollectionService } from '../immaculate-taste-collection/immaculate-taste-show-collection.service';
@@ -30,10 +40,6 @@ const SEED_CAP = 50;
 const TMDB_THROTTLE_MS = 200;
 const TMDB_SEED_RETRY_DELAYS_MS = [0, 60_000, 180_000] as const;
 const NETFLIX_IMPORT_DB_BATCH_SIZE = 200;
-const NETFLIX_IMPORT_SIMILAR_BASE = 'Netflix Import Picks';
-const NETFLIX_IMPORT_CONTRAST_BASE = 'Netflix Import: Change of Taste';
-const PLEX_HISTORY_SIMILAR_BASE = 'Plex History Picks';
-const PLEX_HISTORY_CONTRAST_BASE = 'Plex History: Change of Taste';
 
 type ImportSource = 'netflix' | 'plex';
 
@@ -42,14 +48,9 @@ type RecommendationOpenAiConfig = {
   model?: string | null;
 };
 
-type RecommendationGoogleConfig = {
-  apiKey: string;
-  searchEngineId: string;
-};
-
 type SeedRecommendationProviders = {
   openai: RecommendationOpenAiConfig | null;
-  google: RecommendationGoogleConfig | null;
+  webSearch: WebSearchConfig | null;
 };
 
 type SeedResult = {
@@ -79,14 +80,14 @@ function importSourceLabel(source: ImportSource): string {
 
 function importSimilarBase(source: ImportSource): string {
   return source === 'plex'
-    ? PLEX_HISTORY_SIMILAR_BASE
-    : NETFLIX_IMPORT_SIMILAR_BASE;
+    ? PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME
+    : NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME;
 }
 
 function importContrastBase(source: ImportSource): string {
   return source === 'plex'
-    ? PLEX_HISTORY_CONTRAST_BASE
-    : NETFLIX_IMPORT_CONTRAST_BASE;
+    ? PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME
+    : NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -262,30 +263,15 @@ export class ImportService {
     openAiEnabled: boolean;
     openAiApiKey: string;
     openAiModel: string | null;
-    googleEnabled: boolean;
-    googleApiKey: string;
-    googleSearchEngineId: string;
+    webSearch: WebSearchConfig | null;
   }): SeedRecommendationProviders {
-    const {
-      openAiEnabled,
-      openAiApiKey,
-      openAiModel,
-      googleEnabled,
-      googleApiKey,
-      googleSearchEngineId,
-    } = params;
+    const { openAiEnabled, openAiApiKey, openAiModel, webSearch } = params;
 
     return {
       openai: openAiEnabled
         ? { apiKey: openAiApiKey, model: openAiModel }
         : null,
-      google:
-        googleEnabled && googleApiKey && googleSearchEngineId
-          ? {
-              apiKey: googleApiKey,
-              searchEngineId: googleSearchEngineId,
-            }
-          : null,
+      webSearch,
     };
   }
 
@@ -317,7 +303,7 @@ export class ImportService {
       webContextFraction,
       upcomingPercent,
       openai: providers.openai,
-      google: providers.google,
+      webSearch: providers.webSearch,
     });
     const contrast = await this.recommendations.buildChangeOfTasteMovieTitles({
       ctx,
@@ -368,7 +354,7 @@ export class ImportService {
       webContextFraction,
       upcomingPercent,
       openai: providers.openai,
-      google: providers.google,
+      webSearch: providers.webSearch,
     });
     const contrast = await this.recommendations.buildChangeOfTasteTvTitles({
       ctx,
@@ -1111,10 +1097,6 @@ export class ImportService {
     const openAiModel = pickString(settings, 'openai.model') || null;
     const openAiEnabled = openAiEnabledFlag && !!openAiApiKey;
 
-    const googleEnabled = pickBool(settings, 'google.enabled') ?? false;
-    const googleApiKey = pickString(secrets, 'google.apiKey');
-    const googleSearchEngineId = pickString(secrets, 'google.searchEngineId');
-
     const recCount = pickNumber(settings, 'recommendations.count') ?? 50;
     const upcomingPercent =
       pickNumber(settings, 'recommendations.upcomingPercent') ?? 25;
@@ -1135,9 +1117,7 @@ export class ImportService {
       openAiEnabled,
       openAiApiKey,
       openAiModel,
-      googleEnabled,
-      googleApiKey,
-      googleSearchEngineId,
+      webSearch: resolveWebSearchConfig(settings, secrets),
     });
 
     for (let i = 0; i < matchedEntries.length; i++) {
@@ -1535,6 +1515,8 @@ export class ImportService {
           machineIdentifier,
           plexUserId,
           plexUserTitle,
+          libraryViewMode: readCollectionViewMode(settings),
+          pinPolicy: readPinPolicy(settings),
           pinCollections: true,
           movieSections,
           tvSections,

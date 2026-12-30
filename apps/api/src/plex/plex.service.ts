@@ -1,18 +1,10 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { fetchWithTransientRetry } from '../http.utils';
-import { XMLParser } from 'fast-xml-parser';
 import { randomUUID } from 'node:crypto';
 import { PlexPin, PlexSharedServerUser } from './plex.types';
 import { sanitizeUrlForLogs, truncateForLog } from '../log.utils';
 import { LOG_BODY_MAX_LENGTH } from '../app.constants';
-
-const xmlParser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '',
-  parseAttributeValue: true,
-  allowBooleanAttributes: true,
-  processEntities: false,
-});
+import { plexXmlParser } from './plex-xml.utils';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -735,7 +727,7 @@ export class PlexService {
         }
         if ((contentType.includes('xml') || looksXml) && parsed === null) {
           try {
-            parsed = xmlParser.parse(body) as unknown;
+            parsed = plexXmlParser.parse(body) as unknown;
           } catch {
             parsed = null;
           }
@@ -834,7 +826,7 @@ export class PlexService {
         }
         if ((contentType.includes('xml') || looksXml) && parsed === null) {
           try {
-            parsed = xmlParser.parse(body) as unknown;
+            parsed = plexXmlParser.parse(body) as unknown;
           } catch {
             parsed = null;
           }
@@ -842,7 +834,7 @@ export class PlexService {
         if (parsed === null) {
           // Last chance: try both parsers in opposite order.
           try {
-            parsed = xmlParser.parse(body) as unknown;
+            parsed = plexXmlParser.parse(body) as unknown;
           } catch {
             try {
               parsed = JSON.parse(body) as unknown;
@@ -921,14 +913,14 @@ export class PlexService {
         }
         if ((contentType.includes('xml') || looksXml) && parsed === null) {
           try {
-            parsed = xmlParser.parse(body) as unknown;
+            parsed = plexXmlParser.parse(body) as unknown;
           } catch {
             parsed = null;
           }
         }
         if (parsed === null) {
           try {
-            parsed = xmlParser.parse(body) as unknown;
+            parsed = plexXmlParser.parse(body) as unknown;
           } catch {
             try {
               parsed = JSON.parse(body) as unknown;

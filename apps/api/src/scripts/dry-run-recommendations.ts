@@ -4,6 +4,8 @@ import { ensureBootstrapEnv } from '../bootstrap-env';
 import { CryptoService } from '../crypto/crypto.service';
 import { PrismaService } from '../db/prisma.service';
 import { GoogleService } from '../google/google.service';
+import { KeenableService } from '../web-search/keenable.service';
+import { resolveWebSearchConfig } from '../web-search/web-search-config.utils';
 import type { JobContext, JobLogLevel, JsonObject } from '../jobs/jobs.types';
 import { OpenAiService } from '../openai/openai.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
@@ -155,16 +157,17 @@ async function main() {
   const openAiModel = pickString(settings, 'openai.model') || null;
   const openAiEnabled = openAiEnabledFlag && Boolean(openAiApiKey);
 
-  const googleEnabledFlag = pickBool(settings, 'google.enabled') ?? false;
-  const googleApiKey = pickString(secrets, 'google.apiKey');
-  const googleSearchEngineId = pickString(settings, 'google.searchEngineId');
-  const googleEnabled =
-    googleEnabledFlag && Boolean(googleApiKey) && Boolean(googleSearchEngineId);
+  const webSearch = resolveWebSearchConfig(settings, secrets);
 
   const tmdb = new TmdbService();
   const google = new GoogleService();
   const openai = new OpenAiService();
-  const recs = new RecommendationsService(tmdb, google, openai);
+  const recs = new RecommendationsService(
+    tmdb,
+    google,
+    openai,
+    new KeenableService(),
+  );
 
   const logs: Array<{
     level: JobLogLevel;
@@ -216,7 +219,11 @@ async function main() {
           count,
           upcomingPercent,
           webContextFraction,
-          services: { tmdb: true, googleEnabled, openAiEnabled },
+          services: {
+            tmdb: true,
+            webSearchProvider: webSearch?.provider ?? null,
+            openAiEnabled,
+          },
         },
       },
       null,
@@ -235,9 +242,7 @@ async function main() {
     webContextFraction,
     upcomingPercent,
     openai: openAiEnabled ? { apiKey: openAiApiKey, model: openAiModel } : null,
-    google: googleEnabled
-      ? { apiKey: googleApiKey, searchEngineId: googleSearchEngineId }
-      : null,
+    webSearch,
   });
 
   // Classify final recommendations by release_date (best-effort TMDB search).

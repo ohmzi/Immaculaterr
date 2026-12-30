@@ -27,6 +27,10 @@ export type CuttingRoomRules = {
   allowPlexOnlyDeletes: boolean;
   pruneTagLabel: string;
   largeFilesThresholdGb: number;
+  replacementMinMovieGb: number;
+  replacementMaxMovieGb: number;
+  replacementMinEpisodeGb: number;
+  replacementMaxEpisodeGb: number;
   maxItemsPerRun: number;
   maxBytesPerRun: number;
   abandonedMaxFraction: number;

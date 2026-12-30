@@ -584,6 +584,42 @@
         ]
       }
     },
+    "/api/integrations/plex/collection-settings": {
+      "get": {
+        "operationId": "IntegrationsController_plexCollectionSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "integrations"
+        ]
+      },
+      "put": {
+        "operationId": "IntegrationsController_savePlexCollectionSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlexCollectionSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/integrations/test/{integrationId}": {
       "post": {
         "operationId": "IntegrationsController_testSaved",
@@ -1176,807 +1212,6 @@
         ]
       }
     },
-    "/api/collections": {
-      "get": {
-        "operationId": "CollectionsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      },
-      "post": {
-        "operationId": "CollectionsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCollectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/seed-defaults": {
-      "post": {
-        "operationId": "CollectionsController_seedDefaults",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/{collectionId}": {
-      "delete": {
-        "operationId": "CollectionsController_delete",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/{collectionId}/items": {
-      "get": {
-        "operationId": "CollectionsController_listItems",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      },
-      "post": {
-        "operationId": "CollectionsController_addItem",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddCollectionItemDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/{collectionId}/items/{itemId}": {
-      "delete": {
-        "operationId": "CollectionsController_deleteItem",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/{collectionId}/import-json": {
-      "post": {
-        "operationId": "CollectionsController_importJson",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportCollectionJsonDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/collections/{collectionId}/export-json": {
-      "get": {
-        "operationId": "CollectionsController_exportJson",
-        "parameters": [
-          {
-            "name": "collectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "collections"
-        ]
-      }
-    },
-    "/api/immaculate-taste-profiles": {
-      "get": {
-        "operationId": "ImmaculateTasteProfileController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ImmaculateTasteProfile"
-        ]
-      },
-      "post": {
-        "operationId": "ImmaculateTasteProfileController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProfileDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ImmaculateTasteProfile"
-        ]
-      }
-    },
-    "/api/immaculate-taste-profiles/{id}": {
-      "put": {
-        "operationId": "ImmaculateTasteProfileController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateProfileDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ImmaculateTasteProfile"
-        ]
-      },
-      "delete": {
-        "operationId": "ImmaculateTasteProfileController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ImmaculateTasteProfile"
-        ]
-      }
-    },
-    "/api/immaculate-taste-profiles/reorder": {
-      "put": {
-        "operationId": "ImmaculateTasteProfileController_reorder",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReorderProfilesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ImmaculateTasteProfile"
-        ]
-      }
-    },
-    "/api/logs": {
-      "get": {
-        "operationId": "LogsController_getLogs",
-        "parameters": [
-          {
-            "name": "afterId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "logs"
-        ]
-      },
-      "delete": {
-        "operationId": "LogsController_clear",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "logs"
-        ]
-      }
-    },
-    "/api/updates": {
-      "get": {
-        "operationId": "UpdatesController_getUpdates",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpdatesResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "updates"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/movies": {
-      "get": {
-        "operationId": "ObservatoryController_listMovies",
-        "parameters": [
-          {
-            "name": "librarySectionKey",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "mode",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/tv": {
-      "get": {
-        "operationId": "ObservatoryController_listTv",
-        "parameters": [
-          {
-            "name": "librarySectionKey",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "mode",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/decisions": {
-      "post": {
-        "operationId": "ObservatoryController_recordDecisions",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservatoryDecisionsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/apply": {
-      "post": {
-        "operationId": "ObservatoryController_apply",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservatoryApplyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/apply/{applyId}": {
-      "get": {
-        "operationId": "ObservatoryController_applyStatus",
-        "parameters": [
-          {
-            "name": "applyId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/rejected/reset": {
-      "delete": {
-        "operationId": "ObservatoryController_resetRejected",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/rejected": {
-      "get": {
-        "operationId": "ObservatoryController_listRejected",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/immaculate-taste/rejected/{id}": {
-      "delete": {
-        "operationId": "ObservatoryController_deleteRejected",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/watched/movies": {
-      "get": {
-        "operationId": "WatchedObservatoryController_listMovies",
-        "parameters": [
-          {
-            "name": "librarySectionKey",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "mode",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "collectionKind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/watched/tv": {
-      "get": {
-        "operationId": "WatchedObservatoryController_listTv",
-        "parameters": [
-          {
-            "name": "librarySectionKey",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "mode",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "collectionKind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/watched/decisions": {
-      "post": {
-        "operationId": "WatchedObservatoryController_recordDecisions",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservatoryWatchedDecisionsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/watched/apply": {
-      "post": {
-        "operationId": "WatchedObservatoryController_apply",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ObservatoryApplyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/observatory/watched/apply/{applyId}": {
-      "get": {
-        "operationId": "WatchedObservatoryController_applyStatus",
-        "parameters": [
-          {
-            "name": "applyId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "observatory"
-        ]
-      }
-    },
-    "/api/immaculate-taste/collections": {
-      "get": {
-        "operationId": "ImmaculateTasteController_listCollections",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "immaculate-taste"
-        ]
-      }
-    },
-    "/api/immaculate-taste/collections/users": {
-      "get": {
-        "operationId": "ImmaculateTasteController_listCollectionUsers",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "immaculate-taste"
-        ]
-      }
-    },
-    "/api/immaculate-taste/collections/reset": {
-      "post": {
-        "operationId": "ImmaculateTasteController_resetCollection",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResetCollectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "immaculate-taste"
-        ]
-      }
-    },
-    "/api/immaculate-taste/collections/reset-user": {
-      "post": {
-        "operationId": "ImmaculateTasteController_resetUserCollections",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResetUserCollectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "immaculate-taste"
-        ]
-      }
-    },
     "/api/jobs": {
       "get": {
         "operationId": "JobsController_listJobs",
@@ -2261,6 +1496,196 @@
         },
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/immaculate-taste-profiles": {
+      "get": {
+        "operationId": "ImmaculateTasteProfileController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ImmaculateTasteProfile"
+        ]
+      },
+      "post": {
+        "operationId": "ImmaculateTasteProfileController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ImmaculateTasteProfile"
+        ]
+      }
+    },
+    "/api/immaculate-taste-profiles/{id}": {
+      "put": {
+        "operationId": "ImmaculateTasteProfileController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ImmaculateTasteProfile"
+        ]
+      },
+      "delete": {
+        "operationId": "ImmaculateTasteProfileController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ImmaculateTasteProfile"
+        ]
+      }
+    },
+    "/api/immaculate-taste-profiles/reorder": {
+      "put": {
+        "operationId": "ImmaculateTasteProfileController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderProfilesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ImmaculateTasteProfile"
+        ]
+      }
+    },
+    "/api/immaculate-taste/collections": {
+      "get": {
+        "operationId": "ImmaculateTasteController_listCollections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "immaculate-taste"
+        ]
+      }
+    },
+    "/api/immaculate-taste/collections/users": {
+      "get": {
+        "operationId": "ImmaculateTasteController_listCollectionUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "immaculate-taste"
+        ]
+      }
+    },
+    "/api/immaculate-taste/collections/reset": {
+      "post": {
+        "operationId": "ImmaculateTasteController_resetCollection",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetCollectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "immaculate-taste"
+        ]
+      }
+    },
+    "/api/immaculate-taste/collections/reset-user": {
+      "post": {
+        "operationId": "ImmaculateTasteController_resetUserCollections",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetUserCollectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "immaculate-taste"
         ]
       }
     },
@@ -2973,6 +2398,617 @@
         ]
       }
     },
+    "/api/collections": {
+      "get": {
+        "operationId": "CollectionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      },
+      "post": {
+        "operationId": "CollectionsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCollectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/seed-defaults": {
+      "post": {
+        "operationId": "CollectionsController_seedDefaults",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collectionId}": {
+      "delete": {
+        "operationId": "CollectionsController_delete",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collectionId}/items": {
+      "get": {
+        "operationId": "CollectionsController_listItems",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      },
+      "post": {
+        "operationId": "CollectionsController_addItem",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCollectionItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collectionId}/items/{itemId}": {
+      "delete": {
+        "operationId": "CollectionsController_deleteItem",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collectionId}/import-json": {
+      "post": {
+        "operationId": "CollectionsController_importJson",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCollectionJsonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/collections/{collectionId}/export-json": {
+      "get": {
+        "operationId": "CollectionsController_exportJson",
+        "parameters": [
+          {
+            "name": "collectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "operationId": "LogsController_getLogs",
+        "parameters": [
+          {
+            "name": "afterId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "logs"
+        ]
+      },
+      "delete": {
+        "operationId": "LogsController_clear",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "logs"
+        ]
+      }
+    },
+    "/api/updates": {
+      "get": {
+        "operationId": "UpdatesController_getUpdates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "updates"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/movies": {
+      "get": {
+        "operationId": "ObservatoryController_listMovies",
+        "parameters": [
+          {
+            "name": "librarySectionKey",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/tv": {
+      "get": {
+        "operationId": "ObservatoryController_listTv",
+        "parameters": [
+          {
+            "name": "librarySectionKey",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/decisions": {
+      "post": {
+        "operationId": "ObservatoryController_recordDecisions",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservatoryDecisionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/apply": {
+      "post": {
+        "operationId": "ObservatoryController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservatoryApplyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/apply/{applyId}": {
+      "get": {
+        "operationId": "ObservatoryController_applyStatus",
+        "parameters": [
+          {
+            "name": "applyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/rejected/reset": {
+      "delete": {
+        "operationId": "ObservatoryController_resetRejected",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/rejected": {
+      "get": {
+        "operationId": "ObservatoryController_listRejected",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/immaculate-taste/rejected/{id}": {
+      "delete": {
+        "operationId": "ObservatoryController_deleteRejected",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/watched/movies": {
+      "get": {
+        "operationId": "WatchedObservatoryController_listMovies",
+        "parameters": [
+          {
+            "name": "librarySectionKey",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collectionKind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/watched/tv": {
+      "get": {
+        "operationId": "WatchedObservatoryController_listTv",
+        "parameters": [
+          {
+            "name": "librarySectionKey",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collectionKind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/watched/decisions": {
+      "post": {
+        "operationId": "WatchedObservatoryController_recordDecisions",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservatoryWatchedDecisionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/watched/apply": {
+      "post": {
+        "operationId": "WatchedObservatoryController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservatoryApplyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
+    "/api/observatory/watched/apply/{applyId}": {
+      "get": {
+        "operationId": "WatchedObservatoryController_applyStatus",
+        "parameters": [
+          {
+            "name": "applyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "observatory"
+        ]
+      }
+    },
     "/api/webhooks/secret": {
       "get": {
         "operationId": "WebhooksController_getWebhookSecret",
@@ -3038,7 +3074,7 @@
           },
           "version": {
             "type": "string",
-            "example": "1.7.10"
+            "example": "1.7.11"
           },
           "buildSha": {
             "type": "object",
@@ -3103,6 +3139,10 @@
         "type": "object",
         "properties": {}
       },
+      "UpdatePlexCollectionSettingsDto": {
+        "type": "object",
+        "properties": {}
+      },
       "TestSavedIntegrationDto": {
         "type": "object",
         "properties": {}
@@ -3135,15 +3175,19 @@
         "type": "object",
         "properties": {}
       },
-      "CreateCollectionDto": {
+      "RunJobDto": {
         "type": "object",
         "properties": {}
       },
-      "AddCollectionItemDto": {
+      "CancelRunDto": {
         "type": "object",
         "properties": {}
       },
-      "ImportCollectionJsonDto": {
+      "QueuePauseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpsertScheduleDto": {
         "type": "object",
         "properties": {}
       },
@@ -3159,90 +3203,11 @@
         "type": "object",
         "properties": {}
       },
-      "UpdatesResponseDto": {
-        "type": "object",
-        "properties": {
-          "currentVersion": {
-            "type": "string",
-            "example": "1.7.10"
-          },
-          "latestVersion": {
-            "type": "object",
-            "example": "1.7.10",
-            "nullable": true
-          },
-          "updateAvailable": {
-            "type": "boolean",
-            "example": true
-          },
-          "source": {
-            "type": "string",
-            "example": "github-releases"
-          },
-          "repo": {
-            "type": "object",
-            "example": "ohmz/Immaculaterr",
-            "nullable": true
-          },
-          "latestUrl": {
-            "type": "object",
-            "example": "https://github.com/ohmz/Immaculaterr/releases/tag/v1.7.10",
-            "nullable": true
-          },
-          "checkedAt": {
-            "type": "string",
-            "example": "2026-01-09T16:05:00.000Z"
-          },
-          "error": {
-            "type": "object",
-            "example": null,
-            "nullable": true
-          }
-        },
-        "required": [
-          "currentVersion",
-          "latestVersion",
-          "updateAvailable",
-          "source",
-          "repo",
-          "latestUrl",
-          "checkedAt",
-          "error"
-        ]
-      },
-      "ObservatoryDecisionsDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "ObservatoryApplyDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "ObservatoryWatchedDecisionsDto": {
-        "type": "object",
-        "properties": {}
-      },
       "ResetCollectionDto": {
         "type": "object",
         "properties": {}
       },
       "ResetUserCollectionDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "RunJobDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "CancelRunDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "QueuePauseDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "UpsertScheduleDto": {
         "type": "object",
         "properties": {}
       },
@@ -3275,6 +3240,81 @@
         "properties": {}
       },
       "WantedPruneDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateCollectionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AddCollectionItemDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ImportCollectionJsonDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdatesResponseDto": {
+        "type": "object",
+        "properties": {
+          "currentVersion": {
+            "type": "string",
+            "example": "1.7.11"
+          },
+          "latestVersion": {
+            "type": "object",
+            "example": "1.7.11",
+            "nullable": true
+          },
+          "updateAvailable": {
+            "type": "boolean",
+            "example": true
+          },
+          "source": {
+            "type": "string",
+            "example": "github-releases"
+          },
+          "repo": {
+            "type": "object",
+            "example": "ohmz/Immaculaterr",
+            "nullable": true
+          },
+          "latestUrl": {
+            "type": "object",
+            "example": "https://github.com/ohmz/Immaculaterr/releases/tag/v1.7.11",
+            "nullable": true
+          },
+          "checkedAt": {
+            "type": "string",
+            "example": "2026-01-09T16:05:00.000Z"
+          },
+          "error": {
+            "type": "object",
+            "example": null,
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentVersion",
+          "latestVersion",
+          "updateAvailable",
+          "source",
+          "repo",
+          "latestUrl",
+          "checkedAt",
+          "error"
+        ]
+      },
+      "ObservatoryDecisionsDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ObservatoryApplyDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ObservatoryWatchedDecisionsDto": {
         "type": "object",
         "properties": {}
       }

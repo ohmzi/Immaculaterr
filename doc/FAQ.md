@@ -109,6 +109,11 @@ Pick a feature area first, then jump into the full section below.
 > Which Plex libraries can participate in manual and automatic runs.
 > [How does Plex Library Selection affect auto-runs and manual runs?](#how-does-plex-library-selection-affect-auto-runs-and-manual-runs)
 
+> ### [Collection Library View](#collection-library-view)
+>
+> How Immaculaterr's collections and their titles appear in your Plex libraries.
+> [Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?](#can-i-hide-immaculaterrs-collections-or-the-titles-inside-them-in-my-plex-library)
+
 > ### [Plex User Monitoring](#plex-user-monitoring)
 >
 > How viewer-specific datasets, monitoring, and row pinning work.
@@ -200,7 +205,7 @@ It does not download media by itself. It can optionally send missing titles to R
 
 ### What are the three main pages I need to understand?
 
-- Vault: connect services (Plex, Radarr/Sonarr/Seerr, TMDB, optional Google/OpenAI).
+- Vault: connect services (Plex, Radarr/Sonarr/Seerr, TMDB, optional Keenable/Google/OpenAI).
 - Command Center: tune how the app behaves (defaults and dials).
 - Task Manager: run jobs manually, and enable/disable Auto-Run.
 
@@ -346,7 +351,7 @@ This is the post-download cleanup card. It reacts to newly added Plex media and 
 
 ### What do the cleanup toggles mean?
 
-- **Delete duplicate media**: remove lower-quality duplicate files/versions via the Plex API, keeping the best copy. When off, no Plex media files are deleted.
+- **Delete duplicate media**: remove lower-quality duplicate files/versions via the Plex API, keeping the best copy. When off, no Plex media files are deleted. Copies that share a file name are never deleted, because that usually means a file is being moved between folders; a real duplicate with the same file name in two folders is kept until you remove it yourself.
 - **Unmonitor recently downloaded media**: stop ARR from continuing to monitor items that just landed.
 - **Remove recently added media from watchlist**: clear those newly satisfied items out of the watchlist flow.
 
@@ -698,9 +703,18 @@ Open in app: [Command Center -> Recommendations](/command-center#command-center-
 Recommendations is the part of Immaculaterr that decides how seed-based suggestions are built and what kind of release mix you get back.
 
 - TMDB is always the starting point for candidate titles.
-- If Google and/or OpenAI are enabled in Vault, they can widen discovery or refine the final list.
+- If Keenable, Google and/or OpenAI are enabled in Vault, they can widen discovery or refine the final list.
 - The current-vs-future release dial changes how much of the final mix leans toward titles you can watch now versus upcoming titles.
 - Task Manager still decides whether missing titles stay tracked, go directly to ARR, or route through Seerr.
+
+### Which web search should I use, Keenable or Google?
+
+Web search is optional. It looks for extra titles that TMDB did not suggest. Set it up in [Vault](/vault#vault-keenable).
+
+- Keenable needs only an API key. If both are on, Keenable is used.
+- Google discontinues its search API on 1 January 2027. Until then, an existing Google setup keeps working.
+- Keenable logs your search queries, the results, your IP address and user agent. Its terms set no fixed retention period. See [Keenable data and privacy](https://docs.keenable.ai/data-privacy).
+- If a search fails, the task still finishes without web results. Its report shows the search as skipped, and its log says why.
 
 ### What does "Plex-Triggered Auto-Run" mean?
 
@@ -750,7 +764,7 @@ Recommendation runs now use a richer TMDB-based ranking flow instead of simple h
 4. **Contextual weights** — the weights change by intent, so latest-watched and change-of-taste runs rank differently, including different released vs. upcoming balance.
 5. **Interleaving** — the final list mixes primary picks with wildcard titles so the set stays relevant while still surfacing surprises.
 
-If Google or OpenAI are enabled, they can still widen or curate the pool, but the core ranking now follows the flow above.
+If Keenable, Google or OpenAI are enabled, they can still widen or curate the pool, but the core ranking now follows the flow above.
 
 ### What does the ratio of future releases vs current releases do?
 
@@ -797,6 +811,27 @@ After setup, you can choose which movie/show libraries Immaculaterr is allowed t
 - If no selected libraries are available for that media type, the run shows a clear skipped reason in the report.
 - When you save after de-selecting a library, Immaculaterr warns you because that library's dataset is removed and its curated collections are removed from Plex.
 
+## Collection Library View
+
+Open in app: [Command Center -> Collection Library View](/command-center#command-center-collection-library-view)
+
+### Can I keep other users' rows off Friends Home?
+
+Yes. In [Command Center - Plex User Monitoring](/command-center#command-center-plex-user-monitoring), turn off "Show shared users' rows on Friends Home", or pick the users whose rows should not be pinned.
+
+Plex shows one Friends Home to all friends; it can't be scoped per viewer. That is why friends can see each other's rows. Unpinned collections stay visible in the library to anyone with library access. Saving updates the rows you already have and never deletes or recreates a collection.
+
+### Can I hide Immaculaterr's collections, or the titles inside them, in my Plex library?
+
+Yes. Choose a view in [Command Center - Collection Library View](/command-center#command-center-collection-library-view).
+
+- **Default**: follow the setting of the Plex library.
+- **Hide collection, show items**: the titles appear on their own. The collection stays in the Collections tab and in pinned rows.
+- **Hide items, show collection**: only the collection appears.
+- **Show both**: the collection and its titles appear.
+
+Plex has no per-viewer version of this setting, so it applies to everyone who uses the library. It works best when the library is sorted by Title. Only collections made by Immaculaterr change, and saving never deletes or recreates them.
+
 ## Plex User Monitoring
 
 Open in app: [Command Center -> Plex User Monitoring](/command-center#command-center-plex-user-monitoring)
@@ -816,7 +851,7 @@ Per-viewer collections do two things: they keep each viewer's recommendations se
 
 - Each monitored viewer gets a separate dataset, so one person's watch habits do not change another person's suggestions.
 - Admin viewer rows are pinned to Library Recommended and Home.
-- Shared-user rows are pinned to Friends Home.
+- Shared-user rows are pinned to Library Recommended and Friends Home, unless you turn them off.
 - The row order stays consistent: Based on your recently watched, then Change of Taste, then Inspired by your Immaculate Taste.
 
 ## Immaculate Taste Profiles
@@ -1108,6 +1143,12 @@ Then use the test buttons in **Vault** to confirm each integration from inside t
 - Run the TMDB test in Vault to verify connectivity and key validity.
 - If TMDB is missing or failing, recommendation jobs may be incomplete or fail based on your selected strategy.
 
+### Do non-Latin titles work?
+
+Yes. Titles and Plex user names in any script, including Arabic, Chinese, and Japanese, display correctly and match the right items in Radarr, Sonarr, and recommendation jobs.
+
+The app interface itself is English only.
+
 ### Why didn't a job trigger even though I watched past the threshold?
 
 - Auto-Run is off for that job in Task Manager.
@@ -1205,7 +1246,7 @@ Wanted List shows monitored Radarr/Sonarr entries that never downloaded anything
 
 ### What is the Large Files tab?
 
-It finds movies and individual episodes whose files exceed a size threshold you pick (default 10 GB per file) and replaces them with smaller copies: the oversized file is deleted, the item is re-monitored, a `size-reduction` tag is added in Radarr/Sonarr, the item is switched to a size-capped quality profile, and a fresh search is triggered so a leaner copy downloads automatically. The profiles are created on the first real run and reused forever after: movies get "Immaculaterr 10GB Movie Cap" (a size-rule custom format scores anything over 10 GB at -10000, so it is rejected), shows get "Immaculaterr 3GB Episode Cap" (over 3 GB rejected, 1-2 GB preferred). That keeps the re-download and every future upgrade small. Caveat for switched shows: release size is judged as a whole, so full-season packs over the cap are skipped in favor of per-episode grabs. It runs in two places: select the "Oversized files" card in the Prune Wizard — it runs alone (other factors and protections switch off) and walks the usual steps of libraries, size bar, replacement target with auto-select, review, and a dry-run/typed confirmation — or use the Large Files tab directly for a quick pass. For episodes the monitoring change is surgically precise — only the oversized episodes themselves, their seasons, and the show are re-monitored, never the whole series or untouched episodes. Dry-run rehearses everything first, a typed confirmation arms the real run, and replacements are recorded in Pruned History as "replaced for size" (no Restore button — the re-download happens automatically). Tip: make sure your quality profile's size limits would actually grab a smaller release.
+It finds movies and individual episodes whose files exceed a size threshold you pick (default 10 GB per file) and replaces them with smaller copies: the oversized file is deleted, the item is re-monitored, a `size-reduction` tag is added in Radarr/Sonarr, the item is switched to a size-capped quality profile, and a fresh search is triggered so a leaner copy downloads automatically. The profiles are created on the first real run and reused after that. By default movies get "Immaculaterr 10GB Movie Cap" (a size-rule custom format scores anything over 10 GB at -10000, so it is rejected), shows get "Immaculaterr 3GB Episode Cap" (over 3 GB rejected, 1-2 GB preferred). That keeps the re-download and every future upgrade small. You can set your own minimum and maximum for movies and episodes; changed limits get a new profile named after them, and existing profiles stay as they are. With a minimum set, a file is only deleted when Radarr/Sonarr finds a release inside your limits right now. Otherwise the file, its monitoring, tags and profile stay as they are and the report counts it as skipped. This check searches your indexers for every item, so runs take longer. Caveat for switched shows: release size is judged as a whole, so full-season packs over the cap are skipped in favor of per-episode grabs. It runs in two places: select the "Oversized files" card in the Prune Wizard — it runs alone (other factors and protections switch off) and walks the usual steps of libraries, size bar, replacement target with auto-select, review, and a dry-run/typed confirmation — or use the Large Files tab directly for a quick pass. For episodes the monitoring change is surgically precise — only the oversized episodes themselves, their seasons, and the show are re-monitored, never the whole series or untouched episodes. Dry-run rehearses everything first, a typed confirmation arms the real run, and replacements are recorded in Pruned History as "replaced for size" (no Restore button — the re-download happens automatically). Tip: make sure your quality profile's size limits would actually grab a smaller release.
 
 ### Why does the Cutting Room ask about Tautulli?
 

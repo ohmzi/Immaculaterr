@@ -153,3 +153,155 @@ describe('PlexServerService section languages logging', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('-> 500'));
   });
 });
+
+describe('PlexServerService entity decoding', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  const request = { baseUrl: 'http://plex.local:32400', token: 'plex-token' };
+
+  it('decodes collection titles and keeps the rating key a string', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          `<MediaContainer size="1" totalSize="1">
+            <Directory ratingKey="4501" type="collection" title="&#1608;&#1606;" />
+          </MediaContainer>`,
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const collections =
+      await new PlexServerService().listCollectionsForSectionKey({
+        ...request,
+        librarySectionKey: '1',
+      });
+
+    expect(collections).toEqual([{ ratingKey: '4501', title: 'ون' }]);
+  });
+
+  it('decodes titles and file paths in item metadata', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          `<MediaContainer size="1">
+            <Video ratingKey="7" type="movie" title="Tom &amp;amp; &#1608;" year="2019">
+              <Media id="1" videoResolution="1080">
+                <Part id="2" key="/library/parts/2/file.mkv" file="/media/&#1608; &amp; x.mkv" size="10" />
+              </Media>
+            </Video>
+          </MediaContainer>`,
+          { status: 200 },
+        ),
+      ),
+    );
+
+    const details = await new PlexServerService().getMetadataDetails({
+      ...request,
+      ratingKey: '7',
+    });
+
+    expect(details?.title).toBe('Tom & و');
+    expect(details?.year).toBe(2019);
+    expect(details?.media[0]?.parts[0]?.file).toBe('/media/و & x.mkv');
+  });
+
+  describe('titles that look like numbers', () => {
+    const respondWith = (rows: string) =>
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            `<MediaContainer size="1" totalSize="1">${rows}</MediaContainer>`,
+            { status: 200 },
+          ),
+        ),
+      );
+
+    it('lists a collection called 300', async () => {
+      respondWith('<Directory ratingKey="43792" title="300" />');
+
+      await expect(
+        new PlexServerService().listCollectionsForSectionKey({
+          ...request,
+          librarySectionKey: '1',
+        }),
+      ).resolves.toEqual([{ ratingKey: '43792', title: '300' }]);
+    });
+
+    it('does not replace a film title with its rating key', async () => {
+      respondWith(
+        '<Video ratingKey="211704" type="movie" title="1917" year="2019"><Guid id="tmdb://530915" /></Video>',
+      );
+
+      await expect(
+        new PlexServerService().listMoviesWithTmdbIdsForSectionKey({
+          ...request,
+          librarySectionKey: '1',
+        }),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          ratingKey: '211704',
+          title: '1917',
+          tmdbId: 530915,
+          year: 2019,
+        }),
+      ]);
+    });
+
+    it('does not replace a show title with its rating key', async () => {
+      respondWith(
+        '<Directory ratingKey="88" type="show" title="24" year="2001"><Guid id="tvdb://76290" /></Directory>',
+      );
+
+      await expect(
+        new PlexServerService().listShowsWithTvdbIdsForSectionKey({
+          ...request,
+          librarySectionKey: '3',
+        }),
+      ).resolves.toEqual([
+        expect.objectContaining({ ratingKey: '88', title: '24', year: 2001 }),
+      ]);
+    });
+  });
+});
+
+describe('PlexServerService collection mode', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  it.each([-1, 2] as const)(
+    'writes collectionMode %i to the collection prefs',
+    async (mode) => {
+      fetchMock.mockResolvedValue(new Response('', { status: 200 }));
+
+      await new PlexServerService().setCollectionMode({
+        baseUrl: 'http://plex.local:32400',
+        token: 'plex-token',
+        collectionRatingKey: '123',
+        mode,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toContain(
+        `/library/metadata/123/prefs?collectionMode=${mode}`,
+      );
+      expect(init?.method).toBe('PUT');
+    },
+  );
+});

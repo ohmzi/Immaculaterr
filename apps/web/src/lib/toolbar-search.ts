@@ -25,7 +25,7 @@ type ToolbarSearchTargetSeed = Omit<ToolbarSearchTarget, 'normalizedTitle'>;
 const TASK_MANAGER_HIDDEN_JOB_IDS = new Set(['collectionResyncUpgrade']);
 
 export function normalizeToolbarSearchText(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+  return value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
 function createToolbarSearchTarget(target: ToolbarSearchTargetSeed): ToolbarSearchTarget {
@@ -49,6 +49,13 @@ export const COMMAND_CENTER_SEARCH_TARGETS: ToolbarSearchTarget[] = [
     area: 'Command Center',
     route: '/command-center',
     hash: 'command-center-plex-library-selection',
+  }),
+  createToolbarSearchTarget({
+    id: 'command-center-collection-library-view',
+    title: 'Collection Library View',
+    area: 'Command Center',
+    route: '/command-center',
+    hash: 'command-center-collection-library-view',
   }),
   createToolbarSearchTarget({
     id: 'command-center-plex-user-monitoring',
@@ -159,6 +166,13 @@ export const VAULT_SEARCH_TARGETS: ToolbarSearchTarget[] = [
     hash: 'vault-google',
   }),
   createToolbarSearchTarget({
+    id: 'vault-keenable',
+    title: 'Keenable Search',
+    area: 'Vault',
+    route: '/vault',
+    hash: 'vault-keenable',
+  }),
+  createToolbarSearchTarget({
     id: 'vault-openai',
     title: 'OpenAI',
     area: 'Vault',
@@ -254,6 +268,7 @@ const FAQ_SECTION_SEEDS: Array<[string, string]> = [
   ['task-manager-import-netflix-history', 'Netflix Watch History Import'],
   ['recommendations', 'Recommendations'],
   ['plex-library-selection', 'Plex Library Selection'],
+  ['collection-library-view', 'Collection Library View'],
   ['plex-user-monitoring', 'Plex User Monitoring'],
   ['immaculate-taste-profiles', 'Immaculate Taste Profiles'],
   ['collection-posters', 'Collection Posters'],

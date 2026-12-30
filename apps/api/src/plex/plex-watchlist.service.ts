@@ -1,7 +1,8 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { XMLParser } from 'fast-xml-parser';
 import { sanitizeUrlForLogs } from '../log.utils';
+import { toTitleMatchKey } from '../lib/title-normalize';
+import { plexXmlParser } from './plex-xml.utils';
 
 type PlexXml = {
   MediaContainer?: Record<string, unknown>;
@@ -22,14 +23,6 @@ export type PlexWatchlistEntry = {
   year: number | null;
   type: string | null;
 };
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: '',
-  parseAttributeValue: true,
-  allowBooleanAttributes: true,
-  processEntities: false,
-});
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
   if (!value) return [];
@@ -66,12 +59,7 @@ function normalizeBaseUrl(baseUrl: string) {
 }
 
 function normTitle(s: string): string {
-  // Match Python helper: "".join(ch.lower() for ch in s if ch.isalnum())
-  return (s ?? '')
-    .toLowerCase()
-    .split('')
-    .filter((ch) => /[a-z0-9]/.test(ch))
-    .join('');
+  return toTitleMatchKey(s, '');
 }
 
 function diceCoefficient(a: string, b: string): number {
@@ -190,6 +178,16 @@ export class PlexWatchlistService {
     const wl = await this.listWatchlist({ token, kind: 'movie' });
 
     const wantedNorm = normTitle(q);
+    if (!wantedNorm) {
+      return {
+        ok: true,
+        removed: 0,
+        attempted: 0,
+        matchedBy: 'none',
+        sample: [],
+        baseUrlTried: null,
+      };
+    }
     const candidatesNorm = wl.items.filter((it) => {
       if (normTitle(it.title) !== wantedNorm) return false;
       if (typeof year === 'number' && Number.isFinite(year)) {
@@ -263,6 +261,16 @@ export class PlexWatchlistService {
     const wl = await this.listWatchlist({ token, kind: 'show' });
 
     const wantedNorm = normTitle(q);
+    if (!wantedNorm) {
+      return {
+        ok: true,
+        removed: 0,
+        attempted: 0,
+        matchedBy: 'none',
+        sample: [],
+        baseUrlTried: null,
+      };
+    }
     const candidatesNorm = wl.items.filter(
       (it) => normTitle(it.title) === wantedNorm,
     );
@@ -458,7 +466,7 @@ export class PlexWatchlistService {
       this.logger.log(
         `Plex watchlist HTTP GET ${safeUrl} -> ${res.status} (${ms}ms)`,
       );
-      return parser.parse(text) as unknown;
+      return plexXmlParser.parse(text) as unknown;
     } catch (err) {
       if (err instanceof BadGatewayException) throw err;
       const ms = Date.now() - startedAt;

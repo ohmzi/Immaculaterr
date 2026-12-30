@@ -1,11 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { GoogleService } from '../google/google.service';
+import { KeenableService } from '../web-search/keenable.service';
+import type { WebSearchConfig } from '../web-search/web-search-config.utils';
+import { formatWebSearchResultsForPrompt } from '../web-search/web-search-format.utils';
+import {
+  WEB_SEARCH_PROVIDER_NAMES,
+  type WebSearchProviderId,
+  type WebSearchResponse,
+} from '../web-search/web-search.types';
 import { OpenAiService } from '../openai/openai.service';
 import {
   TmdbService,
   type TmdbRecommendationMetadata,
 } from '../tmdb/tmdb.service';
 import type { JobContext, JsonObject } from '../jobs/jobs.types';
+import { toTitleMatchKey } from '../lib/title-normalize';
 
 const RECS_MIN_COUNT = 5;
 const RECS_MAX_COUNT = 100;
@@ -108,13 +117,17 @@ function cleanTitles(titles: string[], limit: number): string[] {
 
 @Injectable()
 export class RecommendationsService {
-  private googleDownUntilMs: number | null = null;
+  private readonly webSearchDownUntilMs = new Map<
+    WebSearchProviderId,
+    number
+  >();
   private openAiDownUntilMs: number | null = null;
 
   constructor(
     private readonly tmdb: TmdbService,
     private readonly google: GoogleService,
     private readonly openai: OpenAiService,
+    private readonly keenable: KeenableService,
   ) {}
 
   async buildSimilarMovieTitles(params: {
@@ -126,7 +139,7 @@ export class RecommendationsService {
     webContextFraction: number;
     upcomingPercent?: number | null;
     openai?: { apiKey: string; model?: string | null } | null;
-    google?: { apiKey: string; searchEngineId: string } | null;
+    webSearch?: WebSearchConfig | null;
   }): Promise<{
     titles: string[];
     strategy: 'openai' | 'tmdb';
@@ -160,9 +173,10 @@ export class RecommendationsService {
     });
 
     const openAiEnabled = Boolean(params.openai?.apiKey?.trim());
-    const googleEnabled =
-      Boolean(params.google?.apiKey?.trim()) &&
-      Boolean(params.google?.searchEngineId?.trim());
+    const webSearch = params.webSearch ?? null;
+    const webSearchProvider = webSearch?.provider ?? null;
+    // The google* names cover the web search step for any provider; job reports read these keys.
+    const googleEnabled = Boolean(webSearch);
 
     const upcomingPercent = clampInt(
       params.upcomingPercent ?? 25,
@@ -278,43 +292,39 @@ export class RecommendationsService {
       | 'error'
       | null = null;
 
-    // --- Tier 1 (optional): Google discovery booster (never depends on OpenAI) ---
+    // --- Tier 1 (optional): web search discovery booster (never depends on OpenAI) ---
     void ctx
       .patchSummary({
         progress: {
           step: 'recs_google',
-          message:
-            googleEnabled && this.canUseGoogle()
-              ? 'Searching the web (Google)…'
-              : 'Web search (Google) skipped.',
+          message: this.describeWebSearchStep(webSearch),
           updatedAt: new Date().toISOString(),
         },
       })
       .catch(() => undefined);
-    if (googleEnabled && this.canUseGoogle() && params.google) {
+    if (webSearch && this.canUseWebSearch(webSearch.provider)) {
       const desiredGoogleResults = Math.min(
         50,
         Math.max(0, Math.ceil(count * webFrac)),
       );
       if (desiredGoogleResults > 0) {
         googleQuery = buildGoogleQuery(seedMeta, new Date().getFullYear());
-        await ctx.info('recs: google search', {
+        await ctx.info(`recs: ${webSearch.provider} search`, {
           query: googleQuery,
           requested: desiredGoogleResults,
         });
 
         try {
-          const { results, meta } = await this.google.search({
-            apiKey: params.google.apiKey,
-            cseId: params.google.searchEngineId,
-            query: googleQuery,
-            numResults: desiredGoogleResults,
-          });
+          const { results, meta } = await this.runWebSearch(
+            webSearch,
+            googleQuery,
+            desiredGoogleResults,
+          );
           googleContext = results.length
-            ? this.google.formatForPrompt(results)
+            ? formatWebSearchResultsForPrompt(results)
             : null;
           googleMeta = { ...meta };
-          await ctx.info('recs: google done', { ...meta });
+          await ctx.info(`recs: ${webSearch.provider} done`, { ...meta });
 
           const extracted = extractMovieTitleCandidatesFromGoogle(results, 60);
           googleTitlesExtracted = extracted.length;
@@ -343,11 +353,11 @@ export class RecommendationsService {
             unknownPool = mergeCandidatePools(unknownPool, unknown, 'google');
           }
 
-          // Google was up; clear any prior cooldown.
-          this.googleDownUntilMs = null;
+          // The provider was up; clear any prior cooldown.
+          this.webSearchDownUntilMs.delete(webSearch.provider);
         } catch (err) {
           await ctx.warn(
-            'recs: google failed (continuing without web context)',
+            `recs: ${webSearch.provider} failed (continuing without web context)`,
             {
               error: (err as Error)?.message ?? String(err),
             },
@@ -355,7 +365,10 @@ export class RecommendationsService {
           googleContext = null;
           googleSuggestedTitles = [];
           googleMeta = { failed: true };
-          this.googleDownUntilMs = Date.now() + SERVICE_COOLDOWN_MS;
+          this.webSearchDownUntilMs.set(
+            webSearch.provider,
+            Date.now() + SERVICE_COOLDOWN_MS,
+          );
         }
       } else {
         googleMeta = { skipped: true, reason: 'webContextFraction=0' };
@@ -539,6 +552,7 @@ export class RecommendationsService {
                   upcomingPercent,
                   upcomingTarget,
                   releasedTarget,
+                  webSearchProvider,
                   googleEnabled,
                   googleQuery,
                   googleMeta: googleMeta ?? null,
@@ -624,6 +638,7 @@ export class RecommendationsService {
                   upcomingPercent,
                   upcomingTarget,
                   releasedTarget,
+                  webSearchProvider,
                   googleEnabled,
                   googleQuery,
                   googleMeta: googleMeta ?? null,
@@ -738,6 +753,7 @@ export class RecommendationsService {
               upcomingPercent,
               upcomingTarget,
               releasedTarget,
+              webSearchProvider,
               googleEnabled,
               googleQuery,
               googleMeta: googleMeta ?? null,
@@ -795,6 +811,7 @@ export class RecommendationsService {
         upcomingPercent,
         upcomingTarget,
         releasedTarget,
+        webSearchProvider,
         googleEnabled,
         googleQuery,
         googleMeta: googleMeta ?? null,
@@ -833,7 +850,7 @@ export class RecommendationsService {
     webContextFraction: number;
     upcomingPercent?: number | null;
     openai?: { apiKey: string; model?: string | null } | null;
-    google?: { apiKey: string; searchEngineId: string } | null;
+    webSearch?: WebSearchConfig | null;
   }): Promise<{
     titles: string[];
     strategy: 'openai' | 'tmdb';
@@ -867,9 +884,10 @@ export class RecommendationsService {
     });
 
     const openAiEnabled = Boolean(params.openai?.apiKey?.trim());
-    const googleEnabled =
-      Boolean(params.google?.apiKey?.trim()) &&
-      Boolean(params.google?.searchEngineId?.trim());
+    const webSearch = params.webSearch ?? null;
+    const webSearchProvider = webSearch?.provider ?? null;
+    // The google* names cover the web search step for any provider; job reports read these keys.
+    const googleEnabled = Boolean(webSearch);
 
     const upcomingPercent = clampInt(
       params.upcomingPercent ?? 25,
@@ -985,43 +1003,39 @@ export class RecommendationsService {
       | 'error'
       | null = null;
 
-    // --- Tier 1 (optional): Google discovery booster (never depends on OpenAI) ---
+    // --- Tier 1 (optional): web search discovery booster (never depends on OpenAI) ---
     void ctx
       .patchSummary({
         progress: {
           step: 'recs_google',
-          message:
-            googleEnabled && this.canUseGoogle()
-              ? 'Searching the web (Google)…'
-              : 'Web search (Google) skipped.',
+          message: this.describeWebSearchStep(webSearch),
           updatedAt: new Date().toISOString(),
         },
       })
       .catch(() => undefined);
-    if (googleEnabled && this.canUseGoogle() && params.google) {
+    if (webSearch && this.canUseWebSearch(webSearch.provider)) {
       const desiredGoogleResults = Math.min(
         50,
         Math.max(0, Math.ceil(count * webFrac)),
       );
       if (desiredGoogleResults > 0) {
         googleQuery = buildGoogleQueryTv(seedMeta, new Date().getFullYear());
-        await ctx.info('recs(tv): google search', {
+        await ctx.info(`recs(tv): ${webSearch.provider} search`, {
           query: googleQuery,
           requested: desiredGoogleResults,
         });
 
         try {
-          const { results, meta } = await this.google.search({
-            apiKey: params.google.apiKey,
-            cseId: params.google.searchEngineId,
-            query: googleQuery,
-            numResults: desiredGoogleResults,
-          });
+          const { results, meta } = await this.runWebSearch(
+            webSearch,
+            googleQuery,
+            desiredGoogleResults,
+          );
           googleContext = results.length
-            ? this.google.formatForPrompt(results)
+            ? formatWebSearchResultsForPrompt(results)
             : null;
           googleMeta = { ...meta };
-          await ctx.info('recs(tv): google done', { ...meta });
+          await ctx.info(`recs(tv): ${webSearch.provider} done`, { ...meta });
 
           const extracted = extractMovieTitleCandidatesFromGoogle(results, 60);
           googleTitlesExtracted = extracted.length;
@@ -1050,10 +1064,10 @@ export class RecommendationsService {
             unknownPool = mergeCandidatePools(unknownPool, unknown, 'google');
           }
 
-          this.googleDownUntilMs = null;
+          this.webSearchDownUntilMs.delete(webSearch.provider);
         } catch (err) {
           await ctx.warn(
-            'recs(tv): google failed (continuing without web context)',
+            `recs(tv): ${webSearch.provider} failed (continuing without web context)`,
             {
               error: (err as Error)?.message ?? String(err),
             },
@@ -1061,7 +1075,10 @@ export class RecommendationsService {
           googleContext = null;
           googleSuggestedTitles = [];
           googleMeta = { failed: true };
-          this.googleDownUntilMs = Date.now() + SERVICE_COOLDOWN_MS;
+          this.webSearchDownUntilMs.set(
+            webSearch.provider,
+            Date.now() + SERVICE_COOLDOWN_MS,
+          );
         }
       } else {
         googleMeta = { skipped: true, reason: 'webContextFraction=0' };
@@ -1232,6 +1249,7 @@ export class RecommendationsService {
                   upcomingPercent,
                   upcomingTarget,
                   releasedTarget,
+                  webSearchProvider,
                   googleEnabled,
                   googleQuery,
                   googleMeta: googleMeta ?? null,
@@ -1323,6 +1341,7 @@ export class RecommendationsService {
                   upcomingPercent,
                   upcomingTarget,
                   releasedTarget,
+                  webSearchProvider,
                   googleEnabled,
                   googleQuery,
                   googleMeta: googleMeta ?? null,
@@ -1436,6 +1455,7 @@ export class RecommendationsService {
               upcomingPercent,
               upcomingTarget,
               releasedTarget,
+              webSearchProvider,
               googleEnabled,
               googleQuery,
               googleMeta: googleMeta ?? null,
@@ -1493,6 +1513,7 @@ export class RecommendationsService {
         upcomingPercent,
         upcomingTarget,
         releasedTarget,
+        webSearchProvider,
         googleEnabled,
         googleQuery,
         googleMeta: googleMeta ?? null,
@@ -2045,8 +2066,36 @@ export class RecommendationsService {
     return { titles: deterministicTitles, strategy: 'tmdb' };
   }
 
-  private canUseGoogle() {
-    return !this.googleDownUntilMs || Date.now() >= this.googleDownUntilMs;
+  private canUseWebSearch(provider: WebSearchProviderId): boolean {
+    return Date.now() >= (this.webSearchDownUntilMs.get(provider) ?? 0);
+  }
+
+  private describeWebSearchStep(config: WebSearchConfig | null): string {
+    if (!config) return 'Web search skipped.';
+    const name = WEB_SEARCH_PROVIDER_NAMES[config.provider];
+    return this.canUseWebSearch(config.provider)
+      ? `Searching the web (${name})…`
+      : `Web search (${name}) skipped.`;
+  }
+
+  private runWebSearch(
+    config: WebSearchConfig,
+    query: string,
+    numResults: number,
+  ): Promise<WebSearchResponse> {
+    if (config.provider === 'keenable') {
+      return this.keenable.search({
+        apiKey: config.apiKey,
+        query,
+        numResults,
+      });
+    }
+    return this.google.search({
+      apiKey: config.apiKey,
+      cseId: config.searchEngineId,
+      query,
+      numResults,
+    });
   }
 
   private canUseOpenAi() {
@@ -2511,11 +2560,7 @@ function buildGoogleQueryTv(
 }
 
 function normalizeTitleKey(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  return toTitleMatchKey(title.replace(/['’]/g, ''), ' ');
 }
 
 function buildSeedProfile(params: {
@@ -2574,7 +2619,7 @@ function buildTokenBag(input: {
   const addText = (text: string, weight: number) => {
     for (const token of text
       .toLowerCase()
-      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ')
       .split(/\s+/)) {
       if (!token || token.length < 3) continue;
       if (/^\d+$/.test(token)) continue;

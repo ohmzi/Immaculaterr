@@ -369,6 +369,63 @@ describe('cutting room scoring', () => {
   });
 
   describe('normalizeCuttingRoomRules', () => {
+    describe('replacement size window', () => {
+      const windowOf = (value: Record<string, unknown>) => {
+        const rules = normalizeCuttingRoomRules(value);
+        return {
+          movie: [rules.replacementMinMovieGb, rules.replacementMaxMovieGb],
+          episode: [
+            rules.replacementMinEpisodeGb,
+            rules.replacementMaxEpisodeGb,
+          ],
+        };
+      };
+
+      it('defaults to 10 GB movies and 3 GB episodes without a minimum', () => {
+        expect(windowOf({})).toEqual({ movie: [0, 10], episode: [0, 3] });
+      });
+
+      it('keeps a valid window', () => {
+        expect(
+          windowOf({
+            replacementMinMovieGb: 5,
+            replacementMaxMovieGb: 15,
+            replacementMinEpisodeGb: 1,
+            replacementMaxEpisodeGb: 4,
+          }),
+        ).toEqual({ movie: [5, 15], episode: [1, 4] });
+      });
+
+      it.each([15, 20, -1, 'abc'])(
+        'drops an unusable minimum of %p',
+        (minimum) => {
+          expect(
+            windowOf({
+              replacementMinMovieGb: minimum,
+              replacementMaxMovieGb: 15,
+              replacementMinEpisodeGb: minimum,
+              replacementMaxEpisodeGb: 15,
+            }),
+          ).toEqual({ movie: [0, 15], episode: [0, 15] });
+        },
+      );
+
+      it('never allows a maximum below 1 GB', () => {
+        expect(
+          windowOf({ replacementMaxMovieGb: 0, replacementMaxEpisodeGb: 0 }),
+        ).toEqual({ movie: [0, 1], episode: [0, 1] });
+      });
+
+      it('uses the default for a maximum that is not a number', () => {
+        expect(
+          windowOf({
+            replacementMaxMovieGb: 'abc',
+            replacementMaxEpisodeGb: 'abc',
+          }),
+        ).toEqual({ movie: [0, 10], episode: [0, 3] });
+      });
+    });
+
     it('returns defaults for garbage input', () => {
       expect(normalizeCuttingRoomRules(null)).toEqual(
         DEFAULT_CUTTING_ROOM_RULES,

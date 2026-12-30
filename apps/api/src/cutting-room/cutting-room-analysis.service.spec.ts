@@ -286,4 +286,90 @@ describe('CuttingRoomAnalysisService', () => {
     expect(update[0].data.candidateCount).toBeGreaterThan(0);
     expect(update[0].data.libraryCount).toBe(3);
   });
+
+  describe('title matching without ids', () => {
+    const plexItem = (title: string) => ({
+      ratingKey: '900',
+      librarySectionKey: '1',
+      mediaType: 'movie',
+      title,
+      year: 2019,
+      addedAt: THREE_YEARS_SEC,
+      viewCount: 0,
+      lastViewedAt: null,
+      viewOffset: null,
+      durationMs: null,
+      rating: null,
+      audienceRating: 4,
+      userRating: null,
+      leafCount: null,
+      viewedLeafCount: null,
+      tmdbId: null,
+      tvdbId: null,
+      totalSizeBytes: 5_000_000_000,
+      fileCount: 1,
+      firstFilePath: '/media/movies/item/file.mkv',
+    });
+    const radarrMovie = (title: string) => ({
+      id: 77,
+      title,
+      year: 2019,
+      tmdbId: 999,
+      monitored: false,
+      hasFile: true,
+      status: 'released',
+      path: '/data/movies/other',
+      rootFolderPath: '/data/movies',
+      sizeOnDisk: 9_000_000_000,
+      tags: [],
+      ratings: {},
+    });
+
+    async function analyze(
+      plexTitle: string,
+      other: { radarr?: string; watchlist?: string },
+    ) {
+      const { service, prisma } = makeMocks({
+        plexItems: [plexItem(plexTitle)],
+        radarrMovies: other.radarr ? [radarrMovie(other.radarr)] : [],
+        watchlist: other.watchlist
+          ? [{ ratingKey: 'w1', title: other.watchlist, year: 2019 }]
+          : [],
+      });
+      await service.runAnalysis(runParams);
+      const rows = (
+        prisma.cuttingRoomCandidate.createMany as AnyFn
+      ).mock.calls.flatMap(
+        (call) => (call[0] as { data: Array<Record<string, unknown>> }).data,
+      );
+      return rows.find((row) => row['plexRatingKey'] === '900');
+    }
+
+    it('never joins two different Arabic titles of the same year', async () => {
+      const row = await analyze('وثائقي', { radarr: 'رحلة' });
+      expect(row).toBeDefined();
+      expect(row?.['arrId']).toBeNull();
+    });
+
+    it('joins identical Arabic titles of the same year', async () => {
+      const row = await analyze('وثائقي', { radarr: 'وثائقي' });
+      expect(row?.['arrId']).toBe(77);
+    });
+
+    it('never joins titles that have no letters or digits', async () => {
+      const row = await analyze('!!!', { radarr: '???' });
+      expect(row).toBeDefined();
+      expect(row?.['arrId']).toBeNull();
+    });
+
+    it('applies watchlist protection only to the same title', async () => {
+      const different = await analyze('وثائقي', { watchlist: 'رحلة' });
+      const symbols = await analyze('!!!', { watchlist: '???' });
+      const same = await analyze('وثائقي', { watchlist: 'وثائقي' });
+      // Protected titles never become prune candidates.
+      expect(different).toBeDefined();
+      expect(symbols).toBeDefined();
+      expect(same).toBeUndefined();
+    });
+  });
 });

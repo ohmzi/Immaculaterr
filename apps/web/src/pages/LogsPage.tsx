@@ -40,6 +40,7 @@ type ServiceFilter =
   | 'radarr'
   | 'sonarr'
   | 'google'
+  | 'keenable'
   | 'openai'
   | 'errors';
 
@@ -84,6 +85,11 @@ const SERVICE_FILTERS: Array<{
     activeClass: 'bg-blue-500/15 text-blue-100 border-blue-500/25',
   },
   {
+    id: 'keenable',
+    label: 'Keenable',
+    activeClass: 'bg-cyan-500/15 text-cyan-100 border-cyan-500/25',
+  },
+  {
     id: 'openai',
     label: 'OpenAI',
     activeClass: 'bg-purple-500/15 text-purple-100 border-purple-500/25',
@@ -107,6 +113,7 @@ const TYPE_TAG_ORDER: Exclude<ServiceFilter, 'errors'>[] = [
   'radarr',
   'sonarr',
   'google',
+  'keenable',
   'openai',
   'immaculaterr',
 ];
@@ -119,6 +126,7 @@ const TYPE_TAG_CLASS: Record<Exclude<ServiceFilter, 'errors'>, string> = {
   radarr: 'bg-orange-500/15 text-orange-100 border-orange-500/25',
   sonarr: 'bg-violet-500/15 text-violet-100 border-violet-500/25',
   google: 'bg-blue-500/15 text-blue-100 border-blue-500/25',
+  keenable: 'bg-cyan-500/15 text-cyan-100 border-cyan-500/25',
   openai: 'bg-purple-500/15 text-purple-100 border-purple-500/25',
 };
 
@@ -130,6 +138,7 @@ const TYPE_TAG_LABEL: Record<Exclude<ServiceFilter, 'errors'>, string> = {
   radarr: 'Radarr',
   sonarr: 'Sonarr',
   google: 'Google',
+  keenable: 'Keenable',
   openai: 'OpenAI',
 };
 
@@ -186,6 +195,7 @@ const logMatchesAnyService = (line: {
     hay.includes('openai') ||
     hay.includes('open ai') ||
     hay.includes('google') ||
+    hay.includes('keenable') ||
     hay.includes('programmable search') ||
     hay.includes('custom search') ||
     hay.includes('cse')
@@ -225,6 +235,7 @@ const serviceTagsForLine = (line: {
   ) {
     out.add('google');
   }
+  if (hay.includes('keenable')) out.add('keenable');
   if (hay.includes('openai') || hay.includes('open ai')) out.add('openai');
 
   // App-core bucket (Immaculaterr): anything not clearly attributable to an external service.

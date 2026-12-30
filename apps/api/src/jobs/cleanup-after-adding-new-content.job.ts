@@ -13,6 +13,7 @@ import {
   type SonarrEpisode,
   type SonarrSeries,
 } from '../sonarr/sonarr.service';
+import { toTitleMatchKey } from '../lib/title-normalize';
 import type {
   JobContext,
   JobRunResult,
@@ -76,11 +77,7 @@ function normalizeHttpUrl(raw: string): string {
 }
 
 function normTitle(s: string): string {
-  return (s ?? '')
-    .toLowerCase()
-    .split('')
-    .filter((ch) => /[a-z0-9]/.test(ch))
-    .join('');
+  return toTitleMatchKey(s, '');
 }
 
 function diceCoefficient(a: string, b: string): number {
@@ -452,7 +449,8 @@ export class CleanupAfterAddingNewContentJob {
             const tmdb = toInt(m.tmdbId);
             if (tmdb) radarrByTmdb.set(tmdb, m);
             const t = typeof m.title === 'string' ? m.title : '';
-            if (t) radarrByNormTitle.set(normTitle(t), m);
+            const norm = normTitle(t);
+            if (norm) radarrByNormTitle.set(norm, m);
           }
         } catch (err) {
           const msg = truncateErrorMessage(err);
@@ -487,7 +485,8 @@ export class CleanupAfterAddingNewContentJob {
             const tvdb = toInt(s.tvdbId);
             if (tvdb) sonarrByTvdb.set(tvdb, s);
             const t = typeof s.title === 'string' ? s.title : '';
-            if (t) sonarrByNormTitle.set(normTitle(t), s);
+            const norm = normTitle(t);
+            if (norm) sonarrByNormTitle.set(norm, s);
           }
         } catch (err) {
           const msg = truncateErrorMessage(err);
@@ -513,6 +512,7 @@ export class CleanupAfterAddingNewContentJob {
         const q = params.title.trim();
         if (!q) return null;
         const norm = normTitle(q);
+        if (!norm) return null;
         const exact = sonarrByNormTitle.get(norm);
         if (exact) return exact;
         // Fuzzy fallback
@@ -573,7 +573,9 @@ export class CleanupAfterAddingNewContentJob {
           const byTmdb = radarrByTmdb.get(tmdbId);
           if (byTmdb) return byTmdb;
         }
-        const byTitle = radarrByNormTitle.get(normTitle(title));
+        const norm = normTitle(title);
+        if (!norm) return null;
+        const byTitle = radarrByNormTitle.get(norm);
         return byTitle ?? null;
       };
 
@@ -875,7 +877,14 @@ export class CleanupAfterAddingNewContentJob {
             }
 
             // Delete extra metadata items (duplicates across ratingKeys).
-            for (const rk of deleteKeys) {
+            const safeDeleteKeys =
+              await this.plexDuplicates.withoutRelocatedCopies({
+                baseUrl: plexBaseUrl,
+                token: plexToken,
+                keepRatingKey: keep.ratingKey,
+                deleteRatingKeys: deleteKeys,
+              });
+            for (const rk of safeDeleteKeys) {
               if (ctx.dryRun) {
                 movieStats.metadataWouldDelete += 1;
                 continue;
@@ -1436,7 +1445,14 @@ export class CleanupAfterAddingNewContentJob {
             }
 
             // Delete extra metadata items (duplicates across ratingKeys), if any.
-            for (const rk of deleteKeys) {
+            const safeDeleteKeys =
+              await this.plexDuplicates.withoutRelocatedCopies({
+                baseUrl: plexBaseUrl,
+                token: plexToken,
+                keepRatingKey: keep.ratingKey,
+                deleteRatingKeys: deleteKeys,
+              });
+            for (const rk of safeDeleteKeys) {
               if (ctx.dryRun) {
                 episodeStats.metadataWouldDelete += 1;
                 continue;
@@ -1676,7 +1692,14 @@ export class CleanupAfterAddingNewContentJob {
                 }
 
                 // Delete extra metadata items (duplicates across libraries)
-                for (const rk of deleteKeys) {
+                const safeDeleteKeys =
+                  await this.plexDuplicates.withoutRelocatedCopies({
+                    baseUrl: plexBaseUrl,
+                    token: plexToken,
+                    keepRatingKey: keep.ratingKey,
+                    deleteRatingKeys: deleteKeys,
+                  });
+                for (const rk of safeDeleteKeys) {
                   if (ctx.dryRun) {
                     episodeStats.metadataWouldDelete += 1;
                     continue;
@@ -1857,6 +1880,7 @@ export class CleanupAfterAddingNewContentJob {
 
           for (const it of wlMovies.items) {
             const norm = normTitle(it.title);
+            if (!norm) continue;
             const years = plexMovieYearsByNormTitle.get(norm) ?? null;
             const inPlex = (() => {
               if (!years) return false;
@@ -1892,8 +1916,10 @@ export class CleanupAfterAddingNewContentJob {
 
             // Unmonitor in Radarr (best-effort)
             if (features.unmonitorInArr && radarrBaseUrl && radarrApiKey) {
-              const candidate =
-                radarrByNormTitle.get(normTitle(it.title)) ?? null;
+              const wlNorm = normTitle(it.title);
+              const candidate = wlNorm
+                ? (radarrByNormTitle.get(wlNorm) ?? null)
+                : null;
               if (!candidate) {
                 watchlistStats.movies.radarrNotFound += 1;
               } else if (!candidate.monitored) {
@@ -2623,7 +2649,14 @@ export class CleanupAfterAddingNewContentJob {
             .filter((rk) => rk !== keep.ratingKey);
 
           // Delete extra metadata items (duplicates across ratingKeys)
-          for (const rk of deleteKeys) {
+          const safeDeleteKeys =
+            await this.plexDuplicates.withoutRelocatedCopies({
+              baseUrl: plexBaseUrl,
+              token: plexToken,
+              keepRatingKey: keep.ratingKey,
+              deleteRatingKeys: deleteKeys,
+            });
+          for (const rk of safeDeleteKeys) {
             if (ctx.dryRun) {
               movieStats.metadataWouldDelete += 1;
               deletedMovieRatingKeys.add(rk);
@@ -2832,7 +2865,9 @@ export class CleanupAfterAddingNewContentJob {
           if (rk) return `showRk:${rk}`;
           const title =
             typeof c.showTitle === 'string' ? c.showTitle.trim() : '';
-          return title ? `show:${normTitle(title)}` : null;
+          if (!title) return null;
+          const norm = normTitle(title);
+          return norm ? `show:${norm}` : null;
         })();
         const season =
           typeof c.season === 'number' && Number.isFinite(c.season)
@@ -2868,7 +2903,15 @@ export class CleanupAfterAddingNewContentJob {
 
         if (group.length > 1) episodeStats.groupsWithDuplicates += 1;
 
-        for (const rk of deleteKeys) {
+        const safeDeleteKeys = await this.plexDuplicates.withoutRelocatedCopies(
+          {
+            baseUrl: plexBaseUrl,
+            token: plexToken,
+            keepRatingKey: keep.ratingKey,
+            deleteRatingKeys: deleteKeys,
+          },
+        );
+        for (const rk of safeDeleteKeys) {
           if (ctx.dryRun) {
             episodeStats.metadataWouldDelete += 1;
             continue;
@@ -3042,8 +3085,9 @@ export class CleanupAfterAddingNewContentJob {
 
           const normalizedWanted = normTitle(movieTitle);
           const findByTitle = (m: RadarrMovie) => {
+            if (!normalizedWanted) return false;
             const t = typeof m.title === 'string' ? m.title : '';
-            return t && normTitle(t) === normalizedWanted;
+            return Boolean(t) && normTitle(t) === normalizedWanted;
           };
 
           const candidate =

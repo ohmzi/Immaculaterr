@@ -1,6 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { fetchWithTransientRetry } from '../http.utils';
 import { truncateErrorMessage, truncateForLog } from '../log.utils';
+import type { ArrRelease } from '../cutting-room/release-fit';
 
 type SonarrSystemStatus = Record<string, unknown>;
 export type SonarrSeries = Record<string, unknown> & {
@@ -75,6 +76,8 @@ export type SonarrDiskSpace = {
   freeSpace: number;
   totalSpace: number;
 };
+
+const RELEASE_SEARCH_TIMEOUT_MS = 90_000;
 
 @Injectable()
 export class SonarrService {
@@ -950,6 +953,22 @@ export class SonarrService {
     body?: unknown;
   }): Promise<T> {
     return await this.apiJsonRequest<T>({ ...params, label: params.path });
+  }
+
+  /** Searches the indexers for one item. Lists releases, never grabs one. */
+  async listReleases(params: {
+    baseUrl: string;
+    apiKey: string;
+    episodeId: number;
+  }): Promise<ArrRelease[]> {
+    const data = await this.apiJsonRequest<unknown>({
+      baseUrl: params.baseUrl,
+      apiKey: params.apiKey,
+      path: `api/v3/release?episodeId=${params.episodeId}`,
+      label: 'release search',
+      timeoutMs: RELEASE_SEARCH_TIMEOUT_MS,
+    });
+    return Array.isArray(data) ? (data as ArrRelease[]) : [];
   }
 
   async listCustomFormats(params: {

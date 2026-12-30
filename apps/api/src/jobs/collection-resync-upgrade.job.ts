@@ -3,6 +3,11 @@ import { PrismaService } from '../db/prisma.service';
 import { ImmaculateTasteCollectionService } from '../immaculate-taste-collection/immaculate-taste-collection.service';
 import { ImmaculateTasteShowCollectionService } from '../immaculate-taste-collection/immaculate-taste-show-collection.service';
 import {
+  readCollectionViewMode,
+  type CollectionViewMode,
+} from '../plex/plex-collection-view.utils';
+import { readPinPolicy, type PinPolicy } from '../plex/plex-pinning.utils';
+import {
   buildFreshOutMovieCollectionHubOrder,
   buildFreshOutShowCollectionHubOrder,
   buildUserCollectionHubOrder,
@@ -863,6 +868,8 @@ export class CollectionResyncUpgradeJob {
         plexToken,
         machineIdentifier: refresh.machineIdentifier,
         watchedLimit,
+        libraryViewMode: readCollectionViewMode(settings),
+        pinPolicy: readPinPolicy(settings),
       });
       state.phases.recreateCompletedAt = nowIso();
       await this.saveState(state);
@@ -1594,6 +1601,8 @@ export class CollectionResyncUpgradeJob {
     plexToken: string;
     machineIdentifier: string;
     watchedLimit: number;
+    libraryViewMode: CollectionViewMode;
+    pinPolicy: PinPolicy;
   }): Promise<{
     done: number;
     recreated: number;
@@ -1723,6 +1732,9 @@ export class CollectionResyncUpgradeJob {
                 collectionName: item.targetCollectionName,
                 desiredItems,
                 randomizeOrder: false,
+                libraryViewMode: params.libraryViewMode,
+                pinPolicy: params.pinPolicy,
+                plexUserId: item.plexUserId,
                 pinCollections: true,
                 pinTarget: item.pinTarget,
                 pinVisibilityProfile,

@@ -116,3 +116,5 @@ export const LOG_BODY_MAX_LENGTH = 200;
 
 /** Cap for uncontrolled error messages in log output. */
 export const LOG_ERROR_MESSAGE_MAX_LENGTH = 500;
+
+export const KEENABLE_SEARCH_URL = 'https://api.keenable.ai/v1/search';

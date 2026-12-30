@@ -3,6 +3,8 @@ import { buildCollectionOrder } from '../collection-ordering.utils';
 import { PrismaService } from '../db/prisma.service';
 import type { JobContext, JsonObject } from '../jobs/jobs.types';
 import { PlexCuratedCollectionsService } from '../plex/plex-curated-collections.service';
+import type { CollectionViewMode } from '../plex/plex-collection-view.utils';
+import { DEFAULT_PIN_POLICY, type PinPolicy } from '../plex/plex-pinning.utils';
 import {
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
@@ -71,6 +73,8 @@ export class WatchedCollectionsRefresherService {
     movieCollectionHubOrder?: readonly string[];
     tvCollectionHubOrder?: readonly string[];
     pinVisibilityProfile?: PinVisibilityProfile;
+    libraryViewMode?: CollectionViewMode;
+    pinPolicy?: PinPolicy;
     /**
      * Restrict refresh to a single library section key (movie or tv) when called from the collection job.
      * If omitted, all libraries passed in are refreshed (used by the nightly refresher).
@@ -108,6 +112,8 @@ export class WatchedCollectionsRefresherService {
         ),
     );
     const pinVisibilityProfile = params.pinVisibilityProfile ?? 'default';
+    const libraryViewMode = params.libraryViewMode ?? 'default';
+    const pinPolicy = params.pinPolicy ?? DEFAULT_PIN_POLICY;
 
     const movieSections =
       scope?.mode === 'movie'
@@ -136,6 +142,8 @@ export class WatchedCollectionsRefresherService {
       collectionHubOrder: movieCollectionHubOrder,
       limit,
       pinVisibilityProfile,
+      libraryViewMode,
+      pinPolicy,
     });
     const tv = await this.refreshTvCollections({
       ctx,
@@ -151,6 +159,8 @@ export class WatchedCollectionsRefresherService {
       collectionHubOrder: tvCollectionHubOrder,
       limit,
       pinVisibilityProfile,
+      libraryViewMode,
+      pinPolicy,
     });
 
     return { limit, movie, tv };
@@ -170,6 +180,8 @@ export class WatchedCollectionsRefresherService {
     collectionHubOrder: string[];
     limit: number | null;
     pinVisibilityProfile: PinVisibilityProfile;
+    libraryViewMode: CollectionViewMode;
+    pinPolicy: PinPolicy;
   }): Promise<JsonObject> {
     const {
       ctx,
@@ -185,6 +197,8 @@ export class WatchedCollectionsRefresherService {
       collectionHubOrder,
       limit,
       pinVisibilityProfile,
+      libraryViewMode,
+      pinPolicy,
     } = params;
 
     const outByLibrary: JsonObject[] = [];
@@ -287,6 +301,8 @@ export class WatchedCollectionsRefresherService {
                 kind: 'watched_collection',
                 id: collectionName,
               },
+              libraryViewMode,
+              pinPolicy,
               pinCollections,
               pinTarget,
               pinVisibilityProfile,
@@ -331,6 +347,8 @@ export class WatchedCollectionsRefresherService {
     collectionHubOrder: string[];
     limit: number | null;
     pinVisibilityProfile: PinVisibilityProfile;
+    libraryViewMode: CollectionViewMode;
+    pinPolicy: PinPolicy;
   }): Promise<JsonObject> {
     const {
       ctx,
@@ -346,6 +364,8 @@ export class WatchedCollectionsRefresherService {
       collectionHubOrder,
       limit,
       pinVisibilityProfile,
+      libraryViewMode,
+      pinPolicy,
     } = params;
 
     const outByLibrary: JsonObject[] = [];
@@ -446,6 +466,8 @@ export class WatchedCollectionsRefresherService {
                 kind: 'watched_collection',
                 id: collectionName,
               },
+              libraryViewMode,
+              pinPolicy,
               pinCollections,
               pinTarget,
               pinVisibilityProfile,

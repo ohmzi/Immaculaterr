@@ -1,3 +1,5 @@
+import { decodePlexTextEntities } from '../lib/title-normalize';
+
 export function normalizeCollectionTitle(value: string): string {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
@@ -49,6 +51,21 @@ export const FRESH_OUT_OF_THE_OVEN_SHOW_COLLECTION_HUB_ORDER = [
   FRESH_OUT_OF_THE_OVEN_SHOW_COLLECTION_BASE_NAME,
 ] as const;
 
+export const NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME =
+  'Netflix Import Picks';
+export const NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME =
+  'Netflix Import: Change of Taste';
+export const PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME = 'Plex History Picks';
+export const PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME =
+  'Plex History: Change of Taste';
+
+export const IMPORT_COLLECTION_BASE_NAMES = [
+  NETFLIX_IMPORT_SIMILAR_COLLECTION_BASE_NAME,
+  NETFLIX_IMPORT_CONTRAST_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_SIMILAR_COLLECTION_BASE_NAME,
+  PLEX_HISTORY_CONTRAST_COLLECTION_BASE_NAME,
+] as const;
+
 const IMMACULATE_TASTE_DEFAULT_BASE_NAME_SET = new Set(
   [
     IMMACULATE_TASTE_MOVIES_COLLECTION_BASE_NAME,
@@ -94,7 +111,7 @@ export function buildUserCollectionName(
   plexUserTitle?: string | null,
 ): string {
   const base = String(baseName ?? '').trim();
-  const title = String(plexUserTitle ?? '').trim();
+  const title = decodePlexTextEntities(String(plexUserTitle ?? '')).trim();
   if (!base) return title;
   if (!title) return base;
   // New format: "Collection Name (username)"
