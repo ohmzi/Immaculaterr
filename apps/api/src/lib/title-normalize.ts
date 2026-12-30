@@ -98,7 +98,7 @@ export function toTitleMatchKey(
 
 export function decodePlexTextEntities(value: string): string {
   if (!value || !value.includes('&')) return value ?? '';
-  let result = decodeHtmlEntities(value);
+  const result = decodeHtmlEntities(value);
   if (result !== value) {
     const second = decodeHtmlEntities(result);
     if (second !== result) return second;

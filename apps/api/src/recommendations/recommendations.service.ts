@@ -2512,10 +2512,7 @@ function buildGoogleQueryTv(
 }
 
 function normalizeTitleKey(title: string): string {
-  return toTitleMatchKey(
-    title.replace(/['’]/g, ''),
-    ' ',
-  );
+  return toTitleMatchKey(title.replace(/['’]/g, ''), ' ');
 }
 
 function buildSeedProfile(params: {

@@ -13,7 +13,8 @@ const xmlParser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
-  attributeValueProcessor: (_name: string, value: string) => decodePlexTextEntities(value),
+  attributeValueProcessor: (_name: string, value: string) =>
+    decodePlexTextEntities(value),
 });
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
