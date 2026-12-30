@@ -467,4 +467,32 @@ describe('RecommendationsService', () => {
       'Fallback Movie 6',
     ]);
   });
+
+  it('keeps two Arabic candidates distinct', async () => {
+    const { service, tmdb } = createMovieRecommendationService();
+    tmdb.getSplitRecommendationCandidatePools.mockResolvedValue({
+      seed: { genreIds: [18] },
+      meta: { today: '2026-04-12' },
+      released: [
+        buildCandidate({ tmdbId: 1, title: 'وثائقي', originalLanguage: 'ar' }),
+        buildCandidate({ tmdbId: 2, title: 'رحلة', originalLanguage: 'ar' }),
+      ],
+      upcoming: [],
+      unknown: [],
+    });
+    tmdb.discoverGlobalLanguageMovieCandidates.mockResolvedValue([]);
+
+    const result = await service.buildSimilarMovieTitles({
+      ctx: createContext(),
+      seedTitle: 'Seed Movie',
+      seedYear: 2024,
+      tmdbApiKey: 'tmdb-key',
+      count: 5,
+      webContextFraction: 0,
+      openai: null,
+      google: null,
+    });
+
+    expect([...result.titles].sort()).toEqual(['وثائقي', 'رحلة'].sort());
+  });
 });
