@@ -433,6 +433,42 @@ describe('ImportService', () => {
         .mockResolvedValue([]);
     });
 
+    it('passes the saved pin policy to the collection refresh', async () => {
+      const { settings, secrets } =
+        (await settingsService.getInternalSettings()) as {
+          settings: { plex: Record<string, unknown> };
+          secrets: unknown;
+        };
+      settingsService.getInternalSettings.mockResolvedValue({
+        settings: {
+          ...settings,
+          plex: {
+            ...settings.plex,
+            pinning: { excludedPlexUserIds: ['admin-1'] },
+          },
+        },
+        secrets,
+      });
+      const picks = { titles: ['Pick'], strategy: 'tmdb', debug: {} };
+      recommendations.buildSimilarMovieTitles.mockResolvedValue(picks);
+      recommendations.buildChangeOfTasteMovieTitles.mockResolvedValue(picks);
+
+      await service.processImportedEntries(
+        mockJobContext({ jobId: 'importPlexHistory' }),
+        'plex',
+      );
+
+      expect(watchedRefresher.refresh).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plexUserId: 'admin-1',
+          pinPolicy: {
+            sharedHomeRows: true,
+            excludedPlexUserIds: ['admin-1'],
+          },
+        }),
+      );
+    });
+
     it('retries transient TMDB seed failures immediately, then after 1 minute and 3 minutes before succeeding', async () => {
       jest.useFakeTimers();
       recommendations.buildSimilarMovieTitles

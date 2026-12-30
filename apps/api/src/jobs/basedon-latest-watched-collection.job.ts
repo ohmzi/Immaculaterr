@@ -14,6 +14,7 @@ import { normalizeTitleForMatching } from '../lib/title-normalize';
 import { resolvePlexLibrarySelection } from '../plex/plex-library-selection.utils';
 import { isPlexUserExcludedFromMonitoring } from '../plex/plex-user-selection.utils';
 import { readCollectionViewMode } from '../plex/plex-collection-view.utils';
+import { readPinPolicy } from '../plex/plex-pinning.utils';
 import {
   CHANGE_OF_MOVIE_TASTE_COLLECTION_BASE_NAME,
   CHANGE_OF_SHOW_TASTE_COLLECTION_BASE_NAME,
@@ -768,6 +769,7 @@ export class BasedonLatestWatchedCollectionJob {
         plexUserId,
         plexUserTitle,
         libraryViewMode: readCollectionViewMode(settings),
+        pinPolicy: readPinPolicy(settings),
         pinCollections: true,
         pinTarget,
         movieSections,
@@ -1951,6 +1953,7 @@ export class BasedonLatestWatchedCollectionJob {
         plexUserId,
         plexUserTitle,
         libraryViewMode: readCollectionViewMode(settings),
+        pinPolicy: readPinPolicy(settings),
         pinCollections: true,
         pinTarget,
         movieSections: [],

@@ -568,7 +568,10 @@ describe('FreshOutOfTheOvenJob', () => {
     const settingsService = {
       getInternalSettings: jest.fn().mockResolvedValue({
         settings: {
-          plex: { baseUrl: 'http://plex.local:32400' },
+          plex: {
+            baseUrl: 'http://plex.local:32400',
+            pinning: { sharedHomeRows: false },
+          },
           jobs: {
             freshOutOfTheOven: { includeMovies: true, includeShows: false },
           },
@@ -657,6 +660,7 @@ describe('FreshOutOfTheOvenJob', () => {
         ],
         movieCollectionHubOrder: buildFreshOutMovieCollectionHubOrder('Admin'),
         pinVisibilityProfile: 'home_only',
+        pinPolicy: { sharedHomeRows: false, excludedPlexUserIds: [] },
       }),
     );
   });

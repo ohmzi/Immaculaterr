@@ -32,8 +32,12 @@ describe('WatchedCollectionsRefresherService', () => {
     return { service, plexCurated };
   }
 
-  it('passes the library view mode to the movie and the TV rebuild', async () => {
+  it('passes the view mode and pin policy to the movie and the TV rebuild', async () => {
     const { service, plexCurated } = createService();
+    const pinPolicy = {
+      sharedHomeRows: false,
+      excludedPlexUserIds: ['user-2'],
+    };
 
     await service.refresh({
       ctx: { dryRun: false } as RefreshParams['ctx'],
@@ -47,6 +51,7 @@ describe('WatchedCollectionsRefresherService', () => {
       movieCollectionBaseNames: ['Change of Movie Taste'],
       tvCollectionBaseNames: ['Change of Show Taste'],
       libraryViewMode: 'hideCollection',
+      pinPolicy,
     });
 
     expect(
@@ -55,10 +60,12 @@ describe('WatchedCollectionsRefresherService', () => {
       expect.objectContaining({
         itemType: 1,
         libraryViewMode: 'hideCollection',
+        pinPolicy,
       }),
       expect.objectContaining({
         itemType: 2,
         libraryViewMode: 'hideCollection',
+        pinPolicy,
       }),
     ]);
   });
