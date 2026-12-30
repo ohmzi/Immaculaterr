@@ -4,6 +4,7 @@ This file tracks notable changes by version.
 
 ## Unreleased
 
+- Large Files: set your own minimum and maximum replacement size for movies and episodes, in the Large Files tab or the Prune Wizard. The defaults stay at 10 GB for movies and 3 GB for episodes, with no minimum. With a minimum set, a file is only deleted after Radarr or Sonarr finds a release inside your limits; otherwise the file and its settings are left alone and the report counts it as skipped.
 - Fixed duplicate cleanup deleting films and episodes while Radarr or Sonarr was moving them. A move makes Plex list the same file twice, so copies that share a file name are now left alone. Items whose files cannot be read are also left alone.
 
 ## 1.7.11-beta-2

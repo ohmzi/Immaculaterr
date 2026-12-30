@@ -69,6 +69,10 @@ import { PrunedHistoryTab } from './cutting-room/PrunedHistoryTab';
 import { WantedTab } from './cutting-room/WantedTab';
 import { DuplicatesTab } from './cutting-room/DuplicatesTab';
 import { LargeFilesTab } from './cutting-room/LargeFilesTab';
+import {
+  ReplacementSizeFields,
+  ReplacementSizeSummary,
+} from './cutting-room/ReplacementSizeFields';
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -832,9 +836,8 @@ function FactorsStep(props: {
             <span className="font-bold text-white">Replacement mode.</span>{' '}
             Oversized files are deleted, re-monitored, tagged{' '}
             <code className="text-[#fde68a]">size-reduction</code>, switched to
-            a size-capped quality profile (movies ~10 GB max, episodes 3 GB max
-            preferring 1–2 GB), and re-searched so smaller copies download
-            automatically. Nothing leaves your library, so prune factors and
+            a size-capped quality profile (<ReplacementSizeSummary />), and
+            re-searched so smaller copies download automatically. Nothing leaves your library, so prune factors and
             protection rules don&apos;t apply.
           </div>
         </div>
@@ -2090,6 +2093,8 @@ function LargeFilesTuneStep(props: {
         </div>
       </div>
 
+      <ReplacementSizeFields thresholdGb={thresholdGb} />
+
       <p className="text-xs text-white/50">
         Replaced files re-download automatically at a smaller size, so the
         space comes back as soon as the new copies land — this is a slimming
@@ -2375,9 +2380,8 @@ function LargeFilesConfirmStep(props: {
           <li className="flex items-start gap-2">
             <HardDrive className="h-4 w-4 mt-0.5 text-white/50" />
             Each item is switched to a size-capped quality profile (created on
-            first run, reused after): movies max ~10 GB, episodes max 3 GB
-            preferring 1–2 GB — so the re-download and all future upgrades
-            stay small.
+            first run, reused after): <ReplacementSizeSummary /> — so the
+            re-download and all future upgrades stay small.
           </li>
           {episodeCount > 0 ? (
             <li className="flex items-start gap-2">

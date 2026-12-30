@@ -3265,7 +3265,8 @@ export const FaqPage = () => {
                   <span className="font-semibold text-white/85">
                     Size-capped quality profile:
                   </span>{' '}
-                  every replaced item is switched to a dedicated profile — movies use{' '}
+                  every replaced item is switched to a dedicated profile. By default movies
+                  use{' '}
                   <span className="font-semibold text-white/85">
                     Immaculaterr 10GB Movie Cap
                   </span>{' '}
@@ -3279,6 +3280,15 @@ export const FaqPage = () => {
                   One caveat for switched shows: releases are judged by total size, so
                   full-season packs bigger than the cap are skipped in favor of per-episode
                   grabs.
+                </li>
+                <li>
+                  <span className="font-semibold text-white/85">Replacement size:</span> set your
+                  own minimum and maximum for movies and episodes. Changed limits get a new
+                  profile named after them; existing profiles stay as they are. With a minimum
+                  set, a file is only deleted when Radarr/Sonarr finds a release inside your
+                  limits right now. Otherwise the file, its monitoring, tags and profile stay as
+                  they are and the report counts it as skipped. This check searches your indexers
+                  for every item, so runs take longer.
                 </li>
                 <li>
                   <span className="font-semibold text-white/85">Dry-run first:</span> rehearse

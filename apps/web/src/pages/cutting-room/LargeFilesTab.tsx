@@ -19,6 +19,10 @@ import {
   lfItemKey,
 } from './shared';
 import { FaqPill, LargeFilesTable } from './shared-components';
+import {
+  ReplacementSizeFields,
+  ReplacementSizeSummary,
+} from './ReplacementSizeFields';
 
 export function LargeFilesTab() {
   const queryClient = useQueryClient();
@@ -108,9 +112,9 @@ export function LargeFilesTab() {
             </span>{' '}
             (episodes: only those episodes, their seasons, and the show), tags
             them <code className="text-[#fde68a]">size-reduction</code>,
-            switches them to a size-capped quality profile (movies ~10 GB max,
-            episodes 3 GB max preferring 1–2 GB), and triggers a fresh search
-            for a smaller copy.
+            switches them to a size-capped quality profile (
+            <ReplacementSizeSummary />
+            ), and triggers a fresh search for a smaller copy.
           </p>
           <FaqPill section="cutting-room-large-files" label="Large Files" />
         </div>
@@ -158,6 +162,7 @@ export function LargeFilesTab() {
             {items.length} files · {fmtBytes(totalBytes)} total
           </span>
         </div>
+        <ReplacementSizeFields thresholdGb={effectiveThreshold} />
         {scanWarnings.length > 0 ? (
           <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-100 space-y-0.5">
             {scanWarnings.map((warning) => (
