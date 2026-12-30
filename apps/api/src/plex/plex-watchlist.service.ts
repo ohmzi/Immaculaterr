@@ -2,7 +2,10 @@ import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { sanitizeUrlForLogs } from '../log.utils';
-import { toTitleMatchKey } from '../lib/title-normalize';
+import {
+  decodePlexTextEntities,
+  toTitleMatchKey,
+} from '../lib/title-normalize';
 
 type PlexXml = {
   MediaContainer?: Record<string, unknown>;
@@ -30,7 +33,8 @@ const parser = new XMLParser({
   parseAttributeValue: true,
   allowBooleanAttributes: true,
   processEntities: false,
-  attributeValueProcessor: (_name: string, value: string) => decodePlexTextEntities(value),
+  attributeValueProcessor: (_name: string, value: string) =>
+    decodePlexTextEntities(value),
 });
 
 function asArray<T>(value: T | T[] | undefined | null): T[] {
