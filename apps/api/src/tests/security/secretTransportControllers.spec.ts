@@ -161,6 +161,7 @@ function makeController() {
     seerr as never,
     {} as never,
     arrInstances as never,
+    {} as never,
   );
 
   return {

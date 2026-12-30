@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DbModule } from '../db/db.module';
 import { GoogleModule } from '../google/google.module';
+import { JobsModule } from '../jobs/jobs.module';
 import { OpenAiModule } from '../openai/openai.module';
 import { SeerrModule } from '../seerr/seerr.module';
 import { PlexModule } from '../plex/plex.module';
@@ -26,6 +27,7 @@ import { ArrInstanceModule } from '../arr-instances/arr-instance.module';
     SeerrModule,
     TautulliModule,
     ArrInstanceModule,
+    JobsModule,
   ],
   controllers: [IntegrationsController],
   providers: [IntegrationsConnectivityMonitorService],
